@@ -51,11 +51,11 @@ S = \left[\sum\limits\operatorname{mms\_forcing}(\mathit{zc}_{i}, s, t)\right]_{
 $$
 
 $$
-\mathit{kdudz\_bot} = \left[\sum\operatorname{mms\_flux}(0, s, t)\right]_{s \in \mathit{tracer}}
+\mathit{kdudz\_bot}_{s} = \operatorname{mms\_flux}(0, s, t), s \in \mathit{tracer}
 $$
 
 $$
-\mathit{kdudz\_top} = \left[\sum\operatorname{mms\_flux}(1, s, t)\right]_{s \in \mathit{tracer}}
+\mathit{kdudz\_top}_{s} = \operatorname{mms\_flux}(1, s, t), s \in \mathit{tracer}
 $$
 
 $$

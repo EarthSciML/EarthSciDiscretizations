@@ -54,11 +54,11 @@ $ u(t_0) = lr([sum ((4 - 3 s) op("mms_column_zc")(i = i) + 1 (1.5 - 0.5 s) cos(3
 
 $ (dif u)/(dif t) = (partial)/(partial italic("lev")) (K (partial u)/(partial italic("lev"))) $
 
-$ K = lr([sum alpha])_(italic("kn") in upright("lev_nodes")) $
+$ K_(italic("kn")) = alpha, italic("kn") in upright("lev_nodes") $
 
-$ italic("kdudz_bot") = lr([sum alpha (4 thin upright("K") thin upright("m")^(-1) - 3 s)])_(s in upright("tracer")) $
+$ italic("kdudz_bot")_s = alpha (4 thin upright("K") thin upright("m")^(-1) - 3 s), s in upright("tracer") $
 
-$ italic("kdudz_top") = lr([sum alpha (4 thin upright("K") thin upright("m")^(-1) - 3 s)])_(s in upright("tracer")) $
+$ italic("kdudz_top")_s = alpha (4 thin upright("K") thin upright("m")^(-1) - 3 s), s in upright("tracer") $
 
 $ italic("total") = op("tracer_column_total")(u = u) $
 
