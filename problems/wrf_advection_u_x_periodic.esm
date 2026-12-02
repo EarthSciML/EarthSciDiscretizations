@@ -1,0 +1,422 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_advection_u_x_periodic",
+    "description": "MMS driver for grids/wrf_arw_c/rules/wrf_adv5_u_x_periodic (WRF-ARW's fifth-order flux-form advection of u along a periodic x, module_advect_em.F advect_u): forced-steady d q/dt = -partial(U*q, x) + c gx for a FACE field q on [x_stag, y, lev] (the u points) advected by a uniform MASS-POINT flux U = c = 1 on [x, y, lev] (the consumer's average of ru to the mass points, where the fluxes of the u control volumes live). Manufactured STEADY solution q*(x) = sin(2 pi x) at the faces x_i = (i - 1)/NX, constant in y and in lev, held by the matching forcing c gx with gx = 2 pi cos(2 pi x): the discrete field drifts only by the truncation of the advection operator, O(dx^5) from the upwind flux's sixth-derivative dissipation. The NX+1 faces include the duplicate face NX+1 of the periodic axis; the rule reads q only on faces 1..NX and returns face NX+1 equal to face 1. y and lev are PASSIVE (NY = NLEV = 1). Geometry contract: rdx = NX (1/dx on the unit interval). BUILD-TIME SCOPE CAVEAT (AGENTS.md): the ic, forcing and references spell the face position (i - 1)/NX inline.",
+    "license": "MIT",
+    "tags": [
+      "esd:problem",
+      "grid:wrf_arw_c",
+      "equation:advection",
+      "mms"
+    ],
+    "references": [
+      {
+        "citation": "Roache, P. J. (2002). Code verification by the method of manufactured solutions. J. Fluids Eng. 124(1), 4-10.",
+        "doi": "10.1115/1.1436090"
+      },
+      {
+        "citation": "Wicker, L. J., and W. C. Skamarock (2002). Time-splitting methods for elastic models using forward time schemes. Monthly Weather Review, 130(8), 2088-2097.",
+        "doi": "10.1175/1520-0493(2002)130<2088:TSMFEM>2.0.CO;2"
+      }
+    ]
+  },
+  "metaparameters": {
+    "NY": {
+      "type": "integer",
+      "default": 1,
+      "description": "Cells along y, closed to 1: y is passive here. Declared in this document and passed to the rule's import edge (esm-spec 9.7.6 bindings flow down only)."
+    },
+    "NLEV": {
+      "type": "integer",
+      "default": 1,
+      "description": "Layers along lev, closed to 1: lev is passive here (no vertical rule is imported)."
+    }
+  },
+  "models": {
+    "WrfAdvectionUXPeriodic": {
+      "operator_imports": [
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_adv5_u_x_periodic.esm",
+          "bindings": {
+            "NY": "NY",
+            "NLEV": "NLEV"
+          }
+        }
+      ],
+      "variables": {
+        "q": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "x_stag",
+            "y",
+            "lev"
+          ],
+          "description": "Advected face field on the u points (dimensionless)."
+        },
+        "U": {
+          "type": "parameter",
+          "units": "m/s",
+          "shape": [
+            "x",
+            "y",
+            "lev"
+          ],
+          "default": 1.0,
+          "description": "Advecting mass flux on the mass points, uniform c = 1 (WRF 0.5*(ru(i)+ru(i+1)) with mu = 1)."
+        },
+        "c": {
+          "type": "parameter",
+          "units": "m/s",
+          "default": 1.0,
+          "description": "The transport speed in the manufactured forcing; equal to U."
+        },
+        "rdx": {
+          "type": "unknown",
+          "units": "1/m",
+          "description": "1/dx = NX on the unit interval: the grid's rdx free name."
+        },
+        "rdy": {
+          "type": "unknown",
+          "units": "1/m",
+          "description": "1/dy = NY: the grid's rdy free name (unused; y is passive)."
+        },
+        "gx": {
+          "type": "unknown",
+          "units": "1/m",
+          "shape": [
+            "x_stag",
+            "y",
+            "lev"
+          ],
+          "description": "dq*/dx = 2 pi cos(2 pi x) at the faces (positions spelled inline)."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "q"
+            ]
+          },
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x_stag"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "sin",
+              "args": [
+                {
+                  "op": "*",
+                  "args": [
+                    6.283185307179586,
+                    {
+                      "op": "*",
+                      "args": [
+                        {
+                          "op": "-",
+                          "args": [
+                            "i",
+                            1
+                          ]
+                        },
+                        {
+                          "op": "/",
+                          "args": [
+                            1,
+                            "NX"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "q"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "+",
+            "args": [
+              {
+                "op": "*",
+                "args": [
+                  -1,
+                  {
+                    "op": "partial",
+                    "args": [
+                      {
+                        "op": "*",
+                        "args": [
+                          "U",
+                          "q"
+                        ]
+                      }
+                    ],
+                    "wrt": "x"
+                  }
+                ]
+              },
+              {
+                "op": "*",
+                "args": [
+                  "c",
+                  "gx"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "lhs": "rdx",
+          "rhs": {
+            "op": "*",
+            "args": [
+              {
+                "op": "const",
+                "args": [],
+                "value": 1,
+                "units": "1/m"
+              },
+              "NX"
+            ]
+          }
+        },
+        {
+          "lhs": "rdy",
+          "rhs": {
+            "op": "*",
+            "args": [
+              {
+                "op": "const",
+                "args": [],
+                "value": 1,
+                "units": "1/m"
+              },
+              "NY"
+            ]
+          }
+        },
+        {
+          "lhs": "gx",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x_stag"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "const",
+                  "args": [],
+                  "value": 6.283185307179586,
+                  "units": "1/m"
+                },
+                {
+                  "op": "cos",
+                  "args": [
+                    {
+                      "op": "*",
+                      "args": [
+                        6.283185307179586,
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            {
+                              "op": "/",
+                              "args": [
+                                1,
+                                "NX"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tests": [
+        {
+          "id": "mms_steady_u_x_periodic_o5",
+          "description": "Manufactured steady solution q*(x) = sin(2 pi x) at the u faces with c = 1. The t = 0 assertion pins the ic wiring; the t = 0.1 assertion bounds the truncation drift against the same steady reference (L2 error 9.4e-8 at the default NX = 64, observed orders 4.94, 4.99, 5.00 over NX = 8..64, measured with ./esm 701377c65; the per-resolution errors are pinned in tests/conformance/convergence/wrf_advection_u_x_periodic/golden/errors.json). References at the faces (i - 1)/NX, inline.",
+          "time_span": {
+            "start": 0.0,
+            "end": 0.1
+          },
+          "assertions": [
+            {
+              "variable": "q",
+              "time": 0.0,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 1e-09
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x_stag"
+                  },
+                  "j": {
+                    "from": "y"
+                  },
+                  "k": {
+                    "from": "lev"
+                  }
+                },
+                "expr": {
+                  "op": "sin",
+                  "args": [
+                    {
+                      "op": "*",
+                      "args": [
+                        6.283185307179586,
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            {
+                              "op": "/",
+                              "args": [
+                                1,
+                                "NX"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "variable": "q",
+              "time": 0.1,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 1e-06
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x_stag"
+                  },
+                  "j": {
+                    "from": "y"
+                  },
+                  "k": {
+                    "from": "lev"
+                  }
+                },
+                "expr": {
+                  "op": "sin",
+                  "args": [
+                    {
+                      "op": "*",
+                      "args": [
+                        6.283185307179586,
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            {
+                              "op": "/",
+                              "args": [
+                                1,
+                                "NX"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
