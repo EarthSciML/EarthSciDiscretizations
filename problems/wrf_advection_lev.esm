@@ -1,0 +1,722 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_advection_lev",
+    "description": "MMS driver for grids/wrf_arw_c/rules/wrf_adv3_lev (WRF-ARW's third-order vertical flux-form advection on the eta interfaces, second order at the interfaces next to the ground and the lid, zero flux through both): forced-steady flux-form advection d q/dt = -partial(W*q, lev) + S on one column of NLEV uniform eta layers. Eta falls from 1 at the ground (node 1) to 0 at the lid (node NLEV+1); in s = 1 - eta = (k - 1)/NLEV at node k the consumer geometry is dnw = -1/NLEV, so rdnw = -NLEV, and fnm = fnp = 1/2. The vertical mass flux on the interfaces is W(s) = sin^2(pi s) (WRF ww > 0, i.e. toward larger eta, the ground), zero at the ground and the lid like WRF's, and quadratically small at the second and the last interface, so WRF's second-order boundary fluxes there stay inside the third-order truncation. Manufactured STEADY solution q*(eta) = 2 + sin(2 pi eta) = 2 - sin(2 pi s). The rule's coefficients are those of cell averages, so the state, the ic and the references are LAYER AVERAGES of q*, qbar[k] = 2 + NLEV (cos(2 pi k/NLEV) - cos(2 pi (k-1)/NLEV))/(2 pi), and the forcing is the exact layer average of d(W q*)/d eta, S[k] = rdnw[k] (F[k+1] - F[k]) with F = W q* at the nodes. The discrete field then drifts only by the truncation of the advection operator: third order, measured by the assertions and the convergence sweep. x and y are PASSIVE (NX = NY = 1, closed at the import edge). BUILD-TIME SCOPE CAVEAT (AGENTS.md): the references spell the layer averages inline; the ic shares them with the template wrf_lev_mms_qbar.",
+    "license": "MIT",
+    "tags": [
+      "esd:problem",
+      "grid:wrf_arw_c",
+      "equation:advection",
+      "mms"
+    ],
+    "references": [
+      {
+        "citation": "Roache, P. J. (2002). Code verification by the method of manufactured solutions. J. Fluids Eng. 124(1), 4-10.",
+        "doi": "10.1115/1.1436090"
+      },
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Chapter 3 (temporal and spatial discretization, advection).",
+        "doi": "10.5065/1dfh-6p97"
+      }
+    ]
+  },
+  "metaparameters": {
+    "NX": {
+      "type": "integer",
+      "default": 1,
+      "description": "Cells along x, closed to 1: x is passive here. Declared in this document and passed to the rule's import edge (esm-spec 9.7.6 bindings flow down only)."
+    },
+    "NY": {
+      "type": "integer",
+      "default": 1,
+      "description": "Cells along y, closed to 1: y is passive here."
+    }
+  },
+  "models": {
+    "WrfAdvectionLev": {
+      "operator_imports": [
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_adv3_lev.esm",
+          "bindings": {
+            "NX": "NX",
+            "NY": "NY"
+          }
+        }
+      ],
+      "operators": {
+        "wrf_lev_mms_W": {
+          "params": [
+            "s"
+          ],
+          "description": "The manufactured vertical mass flux W(s) = sin^2(pi s), s = 1 - eta.",
+          "body": {
+            "op": "^",
+            "args": [
+              {
+                "op": "sin",
+                "args": [
+                  {
+                    "op": "*",
+                    "args": [
+                      3.141592653589793,
+                      "s"
+                    ]
+                  }
+                ]
+              },
+              2
+            ]
+          }
+        },
+        "wrf_lev_mms_flux": {
+          "params": [
+            "s"
+          ],
+          "description": "The exact flux F(s) = W(s) q*(s) with q* = 2 + sin(2 pi eta) = 2 - sin(2 pi s).",
+          "body": {
+            "op": "*",
+            "args": [
+              {
+                "op": "apply_operator",
+                "args": [],
+                "name": "wrf_lev_mms_W",
+                "bindings": {
+                  "s": "s"
+                }
+              },
+              {
+                "op": "-",
+                "args": [
+                  2,
+                  {
+                    "op": "sin",
+                    "args": [
+                      {
+                        "op": "*",
+                        "args": [
+                          6.283185307179586,
+                          "s"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "wrf_lev_mms_qbar": {
+          "params": [
+            "k",
+            "N"
+          ],
+          "description": "The average of q* over layer k of N uniform layers, s in [(k-1)/N, k/N]: 2 + N (cos(2 pi k/N) - cos(2 pi (k-1)/N))/(2 pi).",
+          "body": {
+            "op": "+",
+            "args": [
+              2,
+              {
+                "op": "/",
+                "args": [
+                  {
+                    "op": "*",
+                    "args": [
+                      "N",
+                      {
+                        "op": "-",
+                        "args": [
+                          {
+                            "op": "cos",
+                            "args": [
+                              {
+                                "op": "*",
+                                "args": [
+                                  6.283185307179586,
+                                  {
+                                    "op": "/",
+                                    "args": [
+                                      "k",
+                                      "N"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "cos",
+                            "args": [
+                              {
+                                "op": "*",
+                                "args": [
+                                  6.283185307179586,
+                                  {
+                                    "op": "/",
+                                    "args": [
+                                      {
+                                        "op": "-",
+                                        "args": [
+                                          "k",
+                                          1
+                                        ]
+                                      },
+                                      "N"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  6.283185307179586
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "variables": {
+        "q": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "x",
+            "y",
+            "lev"
+          ],
+          "description": "Advected mass-point field (dimensionless mixing ratio), as layer averages."
+        },
+        "W": {
+          "type": "unknown",
+          "units": "1/s",
+          "shape": [
+            "x",
+            "y",
+            "lev_nodes"
+          ],
+          "description": "Vertical mass flux on the interfaces, W = sin^2(pi s) (WRF ww per unit mu)."
+        },
+        "F": {
+          "type": "unknown",
+          "units": "1/s",
+          "shape": [
+            "x",
+            "y",
+            "lev_nodes"
+          ],
+          "description": "The exact interface flux W q* of the manufactured solution."
+        },
+        "S": {
+          "type": "unknown",
+          "units": "1/s",
+          "shape": [
+            "x",
+            "y",
+            "lev"
+          ],
+          "description": "The manufactured forcing, the layer average of d(W q*)/d eta: rdnw[k] (F[k+1] - F[k])."
+        },
+        "rdnw": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "lev"
+          ],
+          "description": "1/dnw = -NLEV for uniform layers with eta falling from 1 to 0: the grid's rdnw free name."
+        },
+        "fnm": {
+          "type": "parameter",
+          "units": "1",
+          "shape": [
+            "lev_nodes"
+          ],
+          "default": 0.5,
+          "description": "Interface weight of the layer above (1/2 for uniform layers)."
+        },
+        "fnp": {
+          "type": "parameter",
+          "units": "1",
+          "shape": [
+            "lev_nodes"
+          ],
+          "default": 0.5,
+          "description": "Interface weight of the layer below (1/2 for uniform layers)."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "q"
+            ]
+          },
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_lev_mms_qbar",
+              "bindings": {
+                "k": "k",
+                "N": "NLEV"
+              }
+            }
+          }
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "q"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "+",
+            "args": [
+              {
+                "op": "*",
+                "args": [
+                  -1,
+                  {
+                    "op": "partial",
+                    "args": [
+                      {
+                        "op": "*",
+                        "args": [
+                          "W",
+                          "q"
+                        ]
+                      }
+                    ],
+                    "wrt": "lev"
+                  }
+                ]
+              },
+              "S"
+            ]
+          }
+        },
+        {
+          "lhs": "W",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev_nodes"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "const",
+                  "args": [],
+                  "value": 1,
+                  "units": "1/s"
+                },
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "wrf_lev_mms_W",
+                  "bindings": {
+                    "s": {
+                      "op": "/",
+                      "args": [
+                        {
+                          "op": "-",
+                          "args": [
+                            "k",
+                            1
+                          ]
+                        },
+                        "NLEV"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "F",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev_nodes"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "const",
+                  "args": [],
+                  "value": 1,
+                  "units": "1/s"
+                },
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "wrf_lev_mms_flux",
+                  "bindings": {
+                    "s": {
+                      "op": "/",
+                      "args": [
+                        {
+                          "op": "-",
+                          "args": [
+                            "k",
+                            1
+                          ]
+                        },
+                        "NLEV"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "rdnw",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                -1,
+                "NLEV"
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "S",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "rdnw",
+              "F"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "index",
+                  "args": [
+                    "rdnw",
+                    "k"
+                  ]
+                },
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "op": "index",
+                      "args": [
+                        "F",
+                        "i",
+                        "j",
+                        {
+                          "op": "+",
+                          "args": [
+                            "k",
+                            1
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "index",
+                      "args": [
+                        "F",
+                        "i",
+                        "j",
+                        "k"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tests": [
+        {
+          "id": "mms_steady_lev_o3",
+          "description": "Manufactured steady solution: the layer averages of q* = 2 + sin(2 pi eta) under W = sin^2(pi (1 - eta)). The t = 0 assertion pins the ic wiring; the t = 0.1 assertion bounds the truncation drift against the same steady reference at the default NLEV = 64 (L2 error 1.15e-5 with the julia reference against EarthSciAST main 701377c65; the bound is about 2x that; the per-resolution errors are pinned in tests/conformance/convergence/wrf_advection_lev/golden/errors.json). References are the layer averages, inline.",
+          "time_span": {
+            "start": 0.0,
+            "end": 0.1
+          },
+          "assertions": [
+            {
+              "variable": "q",
+              "time": 0.0,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 1e-09
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x"
+                  },
+                  "j": {
+                    "from": "y"
+                  },
+                  "k": {
+                    "from": "lev"
+                  }
+                },
+                "expr": {
+                  "op": "+",
+                  "args": [
+                    2,
+                    {
+                      "op": "/",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            "NLEV",
+                            {
+                              "op": "-",
+                              "args": [
+                                {
+                                  "op": "cos",
+                                  "args": [
+                                    {
+                                      "op": "*",
+                                      "args": [
+                                        6.283185307179586,
+                                        {
+                                          "op": "/",
+                                          "args": [
+                                            "k",
+                                            "NLEV"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "cos",
+                                  "args": [
+                                    {
+                                      "op": "*",
+                                      "args": [
+                                        6.283185307179586,
+                                        {
+                                          "op": "/",
+                                          "args": [
+                                            {
+                                              "op": "-",
+                                              "args": [
+                                                "k",
+                                                1
+                                              ]
+                                            },
+                                            "NLEV"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        6.283185307179586
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "variable": "q",
+              "time": 0.1,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 2.5e-05
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x"
+                  },
+                  "j": {
+                    "from": "y"
+                  },
+                  "k": {
+                    "from": "lev"
+                  }
+                },
+                "expr": {
+                  "op": "+",
+                  "args": [
+                    2,
+                    {
+                      "op": "/",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            "NLEV",
+                            {
+                              "op": "-",
+                              "args": [
+                                {
+                                  "op": "cos",
+                                  "args": [
+                                    {
+                                      "op": "*",
+                                      "args": [
+                                        6.283185307179586,
+                                        {
+                                          "op": "/",
+                                          "args": [
+                                            "k",
+                                            "NLEV"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "cos",
+                                  "args": [
+                                    {
+                                      "op": "*",
+                                      "args": [
+                                        6.283185307179586,
+                                        {
+                                          "op": "/",
+                                          "args": [
+                                            {
+                                              "op": "-",
+                                              "args": [
+                                                "k",
+                                                1
+                                              ]
+                                            },
+                                            "NLEV"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        6.283185307179586
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
