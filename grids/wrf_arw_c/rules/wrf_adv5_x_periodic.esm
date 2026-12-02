@@ -2,7 +2,7 @@
   "esm": "2.4.0",
   "metadata": {
     "name": "wrf_adv5_x_periodic",
-    "description": "WRF-ARW fifth-order flux-form advection along a PERIODIC x axis (module_advect_em.F advect_scalar with h_sca_adv_order = 5 and periodic_x): matches partial(U*q, x) for a mass-point field q [x, y, lev] and its face mass flux U [x_stag, y, lev] (WRF ru = mu u/m_y), and lowers it to (F[i+1] - F[i]) rdx at every cell, F[i] = wrf_flux5(U[i], q[i-3..i+2]) the upwind-biased fifth-order flux through face i. A consuming component writes WRF's term as -m_x partial(U*q, x) (WRF: tendency -= msftx*rdx*(fq[i+1] - fq[i]); the map factor stays in the component's equation). PERIODIC CLOSURE: WRF's halo fill makes the interior stencil apply at every cell, with q[i+NX] = q[i]; the three cells at each end read their wrapped neighbours explicitly (regions 2-7; esm-spec 9.6.8, the BC inside the rule), and U[NX+1] is read as the consumer holds it, which WRF's halo makes equal to U[1]. The scheme is then flux-conservative: the sum over i of the result telescopes to (F[NX+1] - F[1]) rdx = 0. Fifth order for smooth q at uniform U. rdx is the consumer's free name (1/dx).",
+    "description": "WRF-ARW fifth-order flux-form advection of a mass-point field (theta, moisture, any scalar) along x (module_advect_em.F advect_scalar, h_sca_adv_order = 5): matches partial(V*q, x) for q [x, y, lev] and the advecting mass flux V [x_stag, y, lev], U = ru, the face mass flux mu u/m_y on the x faces, and lowers it to rdx (phi[r+1] - phi[r]) at the points r of q along x, phi[r] the flux between points r-1 and r: wrf_flux5 (WRF flux5, upwind-biased fifth order) wherever the stencil fits. A consuming component writes WRF's term as -m partial(V*q, x) with the map factor of the point (WRF msftx*rdx); the map factor stays in the component's equation. PERIODIC CLOSURE (periodic_x): WRF's halo fill makes the full stencil apply at every point; here the points near the ends read their wrapped neighbours explicitly (q[r + NX] = q[r]; esm-spec 9.6.8, the boundary condition inside the rule). V's last face NX+1 is read as the consumer holds it, which WRF's halo makes equal to V[1].",
     "license": "MIT",
     "tags": [
       "esd:rule",
@@ -28,7 +28,7 @@
   },
   "operator_imports": [
     {
-      "ref": "../stencils/wrf_adv5_x_interior.esm"
+      "ref": "../grid.esm"
     },
     {
       "ref": "../stencils/wrf_flux5.esm"
@@ -37,7 +37,7 @@
   "operators": {
     "wrf_adv5_x_periodic": {
       "params": [
-        "U",
+        "V",
         "q"
       ],
       "priority": 10,
@@ -47,7 +47,7 @@
           {
             "op": "*",
             "args": [
-              "U",
+              "V",
               "q"
             ]
           }
@@ -55,7 +55,7 @@
         "wrt": "x"
       },
       "where": {
-        "U": {
+        "V": {
           "shape": [
             "x_stag",
             "y",
@@ -205,12 +205,250 @@
         ],
         "values": [
           {
-            "op": "apply_operator",
-            "args": [],
-            "name": "wrf_adv5_x_interior",
-            "bindings": {
-              "U": "U",
-              "q": "q"
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "V",
+              "q"
+            ],
+            "ranges": {
+              "i": [
+                4,
+                {
+                  "op": "-",
+                  "args": [
+                    "NX",
+                    3
+                  ]
+                }
+              ],
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                "rdx",
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "op": "apply_operator",
+                      "args": [],
+                      "name": "wrf_flux5",
+                      "bindings": {
+                        "vel": {
+                          "op": "index",
+                          "args": [
+                            "V",
+                            {
+                              "op": "+",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_m3": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                2
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_m2": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_m1": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            "i",
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_0": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "+",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_p1": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "+",
+                              "args": [
+                                "i",
+                                2
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_p2": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "+",
+                              "args": [
+                                "i",
+                                3
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "apply_operator",
+                      "args": [],
+                      "name": "wrf_flux5",
+                      "bindings": {
+                        "vel": {
+                          "op": "index",
+                          "args": [
+                            "V",
+                            "i",
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_m3": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                3
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_m2": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                2
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_m1": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_0": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            "i",
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_p1": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "+",
+                              "args": [
+                                "i",
+                                1
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        },
+                        "q_p2": {
+                          "op": "index",
+                          "args": [
+                            "q",
+                            {
+                              "op": "+",
+                              "args": [
+                                "i",
+                                2
+                              ]
+                            },
+                            "j",
+                            "k"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           },
           {
@@ -221,7 +459,7 @@
               "k"
             ],
             "args": [
-              "U",
+              "V",
               "q"
             ],
             "ranges": {
@@ -251,14 +489,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            "V",
+                            2,
                             "j",
                             "k"
                           ]
@@ -270,13 +502,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    2
-                                  ]
-                                },
+                                -1,
                                 "NX"
                               ]
                             },
@@ -291,13 +517,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    1
-                                  ]
-                                },
+                                0,
                                 "NX"
                               ]
                             },
@@ -309,7 +529,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            1,
                             "j",
                             "k"
                           ]
@@ -318,13 +538,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            2,
                             "j",
                             "k"
                           ]
@@ -333,13 +547,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            3,
                             "j",
                             "k"
                           ]
@@ -348,13 +556,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                3
-                              ]
-                            },
+                            4,
                             "j",
                             "k"
                           ]
@@ -369,8 +571,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            "i",
+                            "V",
+                            1,
                             "j",
                             "k"
                           ]
@@ -382,13 +584,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    3
-                                  ]
-                                },
+                                -2,
                                 "NX"
                               ]
                             },
@@ -403,13 +599,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    2
-                                  ]
-                                },
+                                -1,
                                 "NX"
                               ]
                             },
@@ -424,13 +614,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    1
-                                  ]
-                                },
+                                0,
                                 "NX"
                               ]
                             },
@@ -442,7 +626,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            1,
                             "j",
                             "k"
                           ]
@@ -451,13 +635,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            2,
                             "j",
                             "k"
                           ]
@@ -466,13 +644,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            3,
                             "j",
                             "k"
                           ]
@@ -492,7 +664,7 @@
               "k"
             ],
             "args": [
-              "U",
+              "V",
               "q"
             ],
             "ranges": {
@@ -522,14 +694,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            "V",
+                            3,
                             "j",
                             "k"
                           ]
@@ -541,13 +707,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    2
-                                  ]
-                                },
+                                0,
                                 "NX"
                               ]
                             },
@@ -559,13 +719,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            1,
                             "j",
                             "k"
                           ]
@@ -574,7 +728,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            2,
                             "j",
                             "k"
                           ]
@@ -583,13 +737,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            3,
                             "j",
                             "k"
                           ]
@@ -598,13 +746,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            4,
                             "j",
                             "k"
                           ]
@@ -613,13 +755,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                3
-                              ]
-                            },
+                            5,
                             "j",
                             "k"
                           ]
@@ -634,8 +770,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            "i",
+                            "V",
+                            2,
                             "j",
                             "k"
                           ]
@@ -647,13 +783,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    3
-                                  ]
-                                },
+                                -1,
                                 "NX"
                               ]
                             },
@@ -668,13 +798,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    2
-                                  ]
-                                },
+                                0,
                                 "NX"
                               ]
                             },
@@ -686,13 +810,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            1,
                             "j",
                             "k"
                           ]
@@ -701,7 +819,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            2,
                             "j",
                             "k"
                           ]
@@ -710,13 +828,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            3,
                             "j",
                             "k"
                           ]
@@ -725,13 +837,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            4,
                             "j",
                             "k"
                           ]
@@ -751,7 +857,7 @@
               "k"
             ],
             "args": [
-              "U",
+              "V",
               "q"
             ],
             "ranges": {
@@ -781,14 +887,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            "V",
+                            4,
                             "j",
                             "k"
                           ]
@@ -797,13 +897,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            1,
                             "j",
                             "k"
                           ]
@@ -812,13 +906,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            2,
                             "j",
                             "k"
                           ]
@@ -827,7 +915,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            3,
                             "j",
                             "k"
                           ]
@@ -836,13 +924,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            4,
                             "j",
                             "k"
                           ]
@@ -851,13 +933,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            5,
                             "j",
                             "k"
                           ]
@@ -866,13 +942,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                3
-                              ]
-                            },
+                            6,
                             "j",
                             "k"
                           ]
@@ -887,8 +957,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            "i",
+                            "V",
+                            3,
                             "j",
                             "k"
                           ]
@@ -900,13 +970,7 @@
                             {
                               "op": "+",
                               "args": [
-                                {
-                                  "op": "-",
-                                  "args": [
-                                    "i",
-                                    3
-                                  ]
-                                },
+                                0,
                                 "NX"
                               ]
                             },
@@ -918,13 +982,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            1,
                             "j",
                             "k"
                           ]
@@ -933,13 +991,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            2,
                             "j",
                             "k"
                           ]
@@ -948,7 +1000,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            3,
                             "j",
                             "k"
                           ]
@@ -957,13 +1009,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            4,
                             "j",
                             "k"
                           ]
@@ -972,13 +1018,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            5,
                             "j",
                             "k"
                           ]
@@ -998,7 +1038,7 @@
               "k"
             ],
             "args": [
-              "U",
+              "V",
               "q"
             ],
             "ranges": {
@@ -1040,11 +1080,11 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
+                            "V",
                             {
-                              "op": "+",
+                              "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 1
                               ]
                             },
@@ -1059,8 +1099,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                2
+                                "NX",
+                                4
                               ]
                             },
                             "j",
@@ -1074,8 +1114,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                1
+                                "NX",
+                                3
                               ]
                             },
                             "j",
@@ -1086,7 +1126,13 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            {
+                              "op": "-",
+                              "args": [
+                                "NX",
+                                2
+                              ]
+                            },
                             "j",
                             "k"
                           ]
@@ -1096,9 +1142,9 @@
                           "args": [
                             "q",
                             {
-                              "op": "+",
+                              "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 1
                               ]
                             },
@@ -1110,13 +1156,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1131,8 +1171,8 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
-                                    3
+                                    "NX",
+                                    1
                                   ]
                                 },
                                 "NX"
@@ -1152,8 +1192,14 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            "i",
+                            "V",
+                            {
+                              "op": "-",
+                              "args": [
+                                "NX",
+                                2
+                              ]
+                            },
                             "j",
                             "k"
                           ]
@@ -1165,8 +1211,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                3
+                                "NX",
+                                5
                               ]
                             },
                             "j",
@@ -1180,8 +1226,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                2
+                                "NX",
+                                4
                               ]
                             },
                             "j",
@@ -1195,8 +1241,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                1
+                                "NX",
+                                3
                               ]
                             },
                             "j",
@@ -1207,7 +1253,13 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            {
+                              "op": "-",
+                              "args": [
+                                "NX",
+                                2
+                              ]
+                            },
                             "j",
                             "k"
                           ]
@@ -1217,9 +1269,9 @@
                           "args": [
                             "q",
                             {
-                              "op": "+",
+                              "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 1
                               ]
                             },
@@ -1231,13 +1283,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1257,7 +1303,7 @@
               "k"
             ],
             "args": [
-              "U",
+              "V",
               "q"
             ],
             "ranges": {
@@ -1299,14 +1345,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            "V",
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1318,8 +1358,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                2
+                                "NX",
+                                3
                               ]
                             },
                             "j",
@@ -1333,8 +1373,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                1
+                                "NX",
+                                2
                               ]
                             },
                             "j",
@@ -1345,7 +1385,13 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            {
+                              "op": "-",
+                              "args": [
+                                "NX",
+                                1
+                              ]
+                            },
                             "j",
                             "k"
                           ]
@@ -1354,13 +1400,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1375,8 +1415,8 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
-                                    2
+                                    "NX",
+                                    1
                                   ]
                                 },
                                 "NX"
@@ -1396,8 +1436,8 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
-                                    3
+                                    "NX",
+                                    2
                                   ]
                                 },
                                 "NX"
@@ -1417,8 +1457,14 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            "i",
+                            "V",
+                            {
+                              "op": "-",
+                              "args": [
+                                "NX",
+                                1
+                              ]
+                            },
                             "j",
                             "k"
                           ]
@@ -1430,8 +1476,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                3
+                                "NX",
+                                4
                               ]
                             },
                             "j",
@@ -1445,8 +1491,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                2
+                                "NX",
+                                3
                               ]
                             },
                             "j",
@@ -1460,8 +1506,8 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
-                                1
+                                "NX",
+                                2
                               ]
                             },
                             "j",
@@ -1472,7 +1518,13 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            {
+                              "op": "-",
+                              "args": [
+                                "NX",
+                                1
+                              ]
+                            },
                             "j",
                             "k"
                           ]
@@ -1481,13 +1533,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1502,8 +1548,8 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
-                                    2
+                                    "NX",
+                                    1
                                   ]
                                 },
                                 "NX"
@@ -1528,7 +1574,7 @@
               "k"
             ],
             "args": [
-              "U",
+              "V",
               "q"
             ],
             "ranges": {
@@ -1558,11 +1604,11 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
+                            "V",
                             {
                               "op": "+",
                               "args": [
-                                "i",
+                                "NX",
                                 1
                               ]
                             },
@@ -1577,7 +1623,7 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 2
                               ]
                             },
@@ -1592,7 +1638,7 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 1
                               ]
                             },
@@ -1604,7 +1650,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1619,7 +1665,7 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
+                                    "NX",
                                     1
                                   ]
                                 },
@@ -1640,7 +1686,7 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
+                                    "NX",
                                     2
                                   ]
                                 },
@@ -1661,7 +1707,7 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
+                                    "NX",
                                     3
                                   ]
                                 },
@@ -1682,8 +1728,8 @@
                         "vel": {
                           "op": "index",
                           "args": [
-                            "U",
-                            "i",
+                            "V",
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1695,7 +1741,7 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 3
                               ]
                             },
@@ -1710,7 +1756,7 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 2
                               ]
                             },
@@ -1725,7 +1771,7 @@
                             {
                               "op": "-",
                               "args": [
-                                "i",
+                                "NX",
                                 1
                               ]
                             },
@@ -1737,7 +1783,7 @@
                           "op": "index",
                           "args": [
                             "q",
-                            "i",
+                            "NX",
                             "j",
                             "k"
                           ]
@@ -1752,7 +1798,7 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
+                                    "NX",
                                     1
                                   ]
                                 },
@@ -1773,7 +1819,7 @@
                                 {
                                   "op": "+",
                                   "args": [
-                                    "i",
+                                    "NX",
                                     2
                                   ]
                                 },
