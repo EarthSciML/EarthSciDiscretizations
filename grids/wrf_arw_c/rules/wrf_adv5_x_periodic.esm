@@ -2,7 +2,7 @@
   "esm": "2.4.0",
   "metadata": {
     "name": "wrf_adv5_x_periodic",
-    "description": "WRF-ARW fifth-order flux-form advection of a mass-point field (theta, moisture, any scalar) along x (module_advect_em.F advect_scalar, h_sca_adv_order = 5): matches partial(V*q, x) for q [x, y, lev] and the advecting mass flux V [x_stag, y, lev], U = ru, the face mass flux mu u/m_y on the x faces, and lowers it to rdx (phi[r+1] - phi[r]) at the points r of q along x, phi[r] the flux between points r-1 and r: wrf_flux5 (WRF flux5, upwind-biased fifth order) wherever the stencil fits. A consuming component writes WRF's term as -m partial(V*q, x) with the map factor of the point (WRF msftx*rdx); the map factor stays in the component's equation. PERIODIC CLOSURE (periodic_x): WRF's halo fill makes the full stencil apply at every point; here the points near the ends read their wrapped neighbours explicitly (q[r + NX] = q[r]; esm-spec 9.6.8, the boundary condition inside the rule). V's last face NX+1 is read as the consumer holds it, which WRF's halo makes equal to V[1].",
+    "description": "WRF-ARW fifth-order flux-form advection along a PERIODIC x axis (module_advect_em.F advect_scalar with h_sca_adv_order = 5 and periodic_x): matches partial(U*q, x) for a mass-point field q [x, y, lev] and its face mass flux U [x_stag, y, lev] (WRF ru = mu u/m_y), and lowers it to wrf_adv5_cell at every cell, (F[i+1] - F[i]) rdx with F[i] = wrf_flux5(U[i], q[i-3..i+2]) the upwind-biased fifth-order flux through face i. A consuming component writes WRF's term as -m_x partial(U*q, x) (WRF: tendency -= msftx*rdx*(fq[i+1] - fq[i]); the map factor stays in the component's equation). PERIODIC CLOSURE: WRF's halo fill makes the interior stencil apply at every cell, with q[i+NX] = q[i]; the three cells at each end bind their wrapped neighbours explicitly (regions 2-7; esm-spec 9.6.8, the BC inside the rule), and cell NX reads its east face flux from U[1], the face it shares with cell 1 across the seam, so the rule never reads U[NX+1] and does not rely on the consumer making U[NX+1] = U[1] (WRF's halo makes them equal, so this is WRF's result). The scheme is therefore flux-conservative for any U: the sum over i of the result telescopes to (F[1] - F[1]) rdx = 0. NX >= 6: the seven regions tile 1..NX without overlap only then (at NX = 6 the interior region folds empty), and at smaller NX the wrapped offsets would need a second wrap. Fifth order for smooth q at uniform U. rdx is the consumer's free name (1/dx).",
     "license": "MIT",
     "tags": [
       "esd:rule",
@@ -28,16 +28,16 @@
   },
   "operator_imports": [
     {
-      "ref": "../grid.esm"
+      "ref": "../stencils/wrf_adv5_x_interior.esm"
     },
     {
-      "ref": "../stencils/wrf_flux5.esm"
+      "ref": "../stencils/wrf_adv5_cell.esm"
     }
   ],
   "operators": {
     "wrf_adv5_x_periodic": {
       "params": [
-        "V",
+        "U",
         "q"
       ],
       "priority": 10,
@@ -47,7 +47,7 @@
           {
             "op": "*",
             "args": [
-              "V",
+              "U",
               "q"
             ]
           }
@@ -55,7 +55,7 @@
         "wrt": "x"
       },
       "where": {
-        "V": {
+        "U": {
           "shape": [
             "x_stag",
             "y",
@@ -205,250 +205,12 @@
         ],
         "values": [
           {
-            "op": "faq",
-            "output_idx": [
-              "i",
-              "j",
-              "k"
-            ],
-            "args": [
-              "V",
-              "q"
-            ],
-            "ranges": {
-              "i": [
-                4,
-                {
-                  "op": "-",
-                  "args": [
-                    "NX",
-                    3
-                  ]
-                }
-              ],
-              "j": {
-                "from": "y"
-              },
-              "k": {
-                "from": "lev"
-              }
-            },
-            "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
-                  "args": [
-                    {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "i",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    },
-                    {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            "i",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "i",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                "i",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                }
-              ]
+            "op": "apply_operator",
+            "args": [],
+            "name": "wrf_adv5_x_interior",
+            "bindings": {
+              "U": "U",
+              "q": "q"
             }
           },
           {
@@ -459,7 +221,7 @@
               "k"
             ],
             "args": [
-              "V",
+              "U",
               "q"
             ],
             "ranges": {
@@ -475,185 +237,153 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv5_cell",
+              "bindings": {
+                "rd": "rdx",
+                "U_lo": {
+                  "op": "index",
                   "args": [
+                    "U",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "U_hi": {
+                  "op": "index",
+                  "args": [
+                    "U",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                -1,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                0,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            1,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            4,
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
                     },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m3": {
+                  "op": "index",
+                  "args": [
+                    "q",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
                           "args": [
-                            "V",
-                            1,
-                            "j",
-                            "k"
+                            "i",
+                            3
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
                           "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                -2,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            2
                           ]
                         },
-                        "q_m2": {
-                          "op": "index",
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
                           "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                -1,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            1
                           ]
                         },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                0,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            1,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_0": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p3": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        3
+                      ]
+                    },
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           },
           {
@@ -664,7 +394,7 @@
               "k"
             ],
             "args": [
-              "V",
+              "U",
               "q"
             ],
             "ranges": {
@@ -680,173 +410,147 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv5_cell",
+              "bindings": {
+                "rd": "rdx",
+                "U_lo": {
+                  "op": "index",
                   "args": [
+                    "U",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "U_hi": {
+                  "op": "index",
+                  "args": [
+                    "U",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                0,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            1,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            4,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            5,
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
                     },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m3": {
+                  "op": "index",
+                  "args": [
+                    "q",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
                           "args": [
-                            "V",
-                            2,
-                            "j",
-                            "k"
+                            "i",
+                            3
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
                           "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                -1,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            2
                           ]
                         },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                0,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            1,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            4,
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_0": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p3": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        3
+                      ]
+                    },
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           },
           {
@@ -857,7 +561,7 @@
               "k"
             ],
             "args": [
-              "V",
+              "U",
               "q"
             ],
             "ranges": {
@@ -873,161 +577,141 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv5_cell",
+              "bindings": {
+                "rd": "rdx",
+                "U_lo": {
+                  "op": "index",
                   "args": [
+                    "U",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "U_hi": {
+                  "op": "index",
+                  "args": [
+                    "U",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            4,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            1,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            4,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            5,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            6,
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
                     },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m3": {
+                  "op": "index",
+                  "args": [
+                    "q",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
                           "args": [
-                            "V",
-                            3,
-                            "j",
-                            "k"
+                            "i",
+                            3
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "+",
-                              "args": [
-                                0,
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            1,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            2,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            3,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            4,
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            5,
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_0": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p3": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        3
+                      ]
+                    },
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           },
           {
@@ -1038,7 +722,7 @@
               "k"
             ],
             "args": [
-              "V",
+              "U",
               "q"
             ],
             "ranges": {
@@ -1066,233 +750,141 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv5_cell",
+              "bindings": {
+                "rd": "rdx",
+                "U_lo": {
+                  "op": "index",
                   "args": [
+                    "U",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "U_hi": {
+                  "op": "index",
+                  "args": [
+                    "U",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                4
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    1
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
                     },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m3": {
+                  "op": "index",
+                  "args": [
+                    "q",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "-",
+                      "args": [
+                        "i",
+                        3
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_0": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p3": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "V",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            3
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                5
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                4
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           },
           {
@@ -1303,7 +895,7 @@
               "k"
             ],
             "args": [
-              "V",
+              "U",
               "q"
             ],
             "ranges": {
@@ -1331,239 +923,147 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv5_cell",
+              "bindings": {
+                "rd": "rdx",
+                "U_lo": {
+                  "op": "index",
                   "args": [
+                    "U",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "U_hi": {
+                  "op": "index",
+                  "args": [
+                    "U",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
-                          "args": [
-                            "V",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    1
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    2
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
                     },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m3": {
+                  "op": "index",
+                  "args": [
+                    "q",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "-",
+                      "args": [
+                        "i",
+                        3
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_0": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "+",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "V",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            2
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p3": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                4
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            3
                           ]
                         },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    1
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           },
           {
@@ -1574,7 +1074,7 @@
               "k"
             ],
             "args": [
-              "V",
+              "U",
               "q"
             ],
             "ranges": {
@@ -1590,251 +1090,159 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv5_cell",
+              "bindings": {
+                "rd": "rdx",
+                "U_lo": {
+                  "op": "index",
                   "args": [
+                    "U",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "U_hi": {
+                  "op": "index",
+                  "args": [
+                    "U",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "V",
-                            {
-                              "op": "+",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            1
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    1
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    2
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    3
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
+                        "NX"
+                      ]
                     },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m3": {
+                  "op": "index",
+                  "args": [
+                    "q",
                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "wrf_flux5",
-                      "bindings": {
-                        "vel": {
-                          "op": "index",
+                      "op": "-",
+                      "args": [
+                        "i",
+                        3
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        2
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_m1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        "i",
+                        1
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_0": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p1": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "V",
-                            "NX",
-                            "j",
-                            "k"
+                            "i",
+                            1
                           ]
                         },
-                        "q_m3": {
-                          "op": "index",
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p2": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                3
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            2
                           ]
                         },
-                        "q_m2": {
-                          "op": "index",
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
+                  ]
+                },
+                "q_p3": {
+                  "op": "index",
+                  "args": [
+                    "q",
+                    {
+                      "op": "-",
+                      "args": [
+                        {
+                          "op": "+",
                           "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                2
-                              ]
-                            },
-                            "j",
-                            "k"
+                            "i",
+                            3
                           ]
                         },
-                        "q_m1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                "NX",
-                                1
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_0": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            "NX",
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p1": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    1
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        },
-                        "q_p2": {
-                          "op": "index",
-                          "args": [
-                            "q",
-                            {
-                              "op": "-",
-                              "args": [
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    "NX",
-                                    2
-                                  ]
-                                },
-                                "NX"
-                              ]
-                            },
-                            "j",
-                            "k"
-                          ]
-                        }
-                      }
-                    }
+                        "NX"
+                      ]
+                    },
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           }
         ]
