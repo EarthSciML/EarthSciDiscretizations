@@ -2,7 +2,7 @@
   "esm": "2.4.0",
   "metadata": {
     "name": "wrf_arw_c",
-    "description": "The Arakawa C-grid of the WRF-ARW dynamical core (WRF 4.8 dyn_em) on its hybrid mass (eta) coordinate. Mass points (mu, theta, moisture, p', alpha) are the cells (x, y, lev) = WRF (i, j, k) with i = 1..ide-1, j = 1..jde-1, k = 1..kde-1; u lives on the x faces x_stag (NX+1 points, face i the WEST face of cell i), v on the y faces y_stag (NY+1, face j the SOUTH face of cell j), and w, the geopotential and the vertical mass flux ww on the eta interfaces lev_nodes (NLEV+1, node k the BOTTOM face of layer k, node 1 the ground and node NLEV+1 the model top). A cell owns its low faces, which is both WRF's array convention and EarthSciIntegrator's face convention (spec/run-config.md section 6.1). Along a PERIODIC x (or y) axis WRF still dimensions u with NX+1 points and its halo fill makes u[NX+1] = u[1]; the periodic rules here never read a duplicate point NX+1 (of the advected field or of the advecting flux): they wrap every read to 1..NX, so they are conservative whatever the consumer holds there. lev and lev_nodes are declared exactly as grids/column_nonuniform_1d declares them (layer 1 at the bottom, lev increasing upward), and x and y exactly as grids/cartesian_uniform_2d declares them, so a model that also imports column physics or 2-D rules dedupes the shared axes. SPACING: x and y are uniform (scalar rdx, rdy) and the eta levels are stretched (per-layer rdnw, per-interface fnm and fnp), so the grid is tagged spacing:nonuniform. CONSUMER-SUPPLIED GEOMETRY (AGENTS.md section 3: the integers are metaparameters, the reals are the consumer's): the rules read the free names rdx and rdy (WRF's 1/dx and 1/dy, scalars), rdnw [lev] (1/dnw, dnw = eta_w(k+1) - eta_w(k), NEGATIVE since eta falls with height, so (G[k+1] - G[k]) rdnw is the derivative with respect to eta), and fnm, fnp [lev_nodes] (WRF's interpolation weights from the two adjacent layers to interface k: fnm weights layer k, fnp layer k-1). Further free names read by individual rules: rdn [lev_nodes] (WRF's 1/dn, the reciprocal spacing of the mass levels, for the vertical advection of w), dnw [lev] (the layer thickness in eta, for the column integrals), and cf1, cf2, cf3 (WRF's extrapolation weights from the lowest three layers to the ground, for wrf_interp_lev). Map factors (msftx, msfty and the u- and v-point factors) and the hybrid-coordinate coefficients (c1h, c2h, c1f, c2f) multiply operators in the consuming component's equations and are not read by these rules. ONE CLOSURE PER AXIS: each axis's _open and _periodic rules (advection, wrf_diff_*, and the wrf_avg_* averages) match the same expressions at the same priority, so a model imports one closure per axis; with both imported the first declared would apply silently. STAGGERED PRODUCTS: a rule is scoped to the exact declared shapes of its operands (esm-spec 9.6.1 where), so an advecting mass flux that WRF averages to another point is the consumer's observed on that point's shape, e.g. (ru[i] + ru[i+1])/2 on [x, y, lev] for the advection of u along x, and a mass-point coefficient of a face term is averaged with wrf_avg_x / wrf_avg_y. WRF writes its advection in flux form on coupled variables: d(mu q)/dt = -m_x d(U q)/dx - m_y d(V q)/dy - d(W q)/deta with U = mu u/m_y (WRF ru), V = mu v/m_x (rv) and W = ww (rom); the advection rules lower the three derivatives of products; the momentum rules lower the same derivatives for u, v and w, with the advecting flux averaged to the faces of the momentum point's control volume.",
+    "description": "The Arakawa C-grid of the WRF-ARW dynamical core (WRF 4.8 dyn_em) on its hybrid mass (eta) coordinate. Mass points (mu, theta, moisture, p', alpha) are the cells (x, y, lev) = WRF (i, j, k) with i = 1..ide-1, j = 1..jde-1, k = 1..kde-1; u lives on the x faces x_stag (NX+1 points, face i the WEST face of cell i), v on the y faces y_stag (NY+1, face j the SOUTH face of cell j), and w, the geopotential and the vertical mass flux ww on the eta interfaces lev_nodes (NLEV+1, node k the BOTTOM face of layer k, node 1 the ground and node NLEV+1 the model top). A cell owns its low faces, which is both WRF's array convention and EarthSciIntegrator's face convention (spec/run-config.md section 6.1). Along a PERIODIC x (or y) axis WRF still dimensions u with NX+1 points and its halo fill makes u[NX+1] = u[1]; the periodic rules here never read a duplicate point NX+1 (of the advected field or of the advecting flux): they wrap every read to 1..NX, so they are conservative whatever the consumer holds there. lev and lev_nodes are declared exactly as grids/column_nonuniform_1d declares them (layer 1 at the bottom, lev increasing upward), and x and y exactly as grids/cartesian_uniform_2d declares them, so a model that also imports column physics or 2-D rules dedupes the shared axes. SPACING: x and y are uniform (scalar rdx, rdy) and the eta levels are stretched (per-layer rdnw, per-interface fnm and fnp), so the grid is tagged spacing:nonuniform. CONSUMER-SUPPLIED GEOMETRY (AGENTS.md section 3: the integers are metaparameters, the reals are the consumer's): the rules read the free names rdx and rdy (WRF's 1/dx and 1/dy, scalars), rdnw [lev] (1/dnw, dnw = eta_w(k+1) - eta_w(k), NEGATIVE since eta falls with height, so (G[k+1] - G[k]) rdnw is the derivative with respect to eta), and fnm, fnp [lev_nodes] (WRF's interpolation weights from the two adjacent layers to interface k: fnm weights layer k, fnp layer k-1). Further free names read by individual rules: rdn [lev_nodes] (WRF's 1/dn, the reciprocal spacing of the mass levels, for the vertical advection of w), dnw [lev] (the layer thickness in eta, for the column integrals), and cf1, cf2, cf3 (WRF's extrapolation weights from the lowest three layers to the ground, read by this file's wrf_ground_extrap, which wrf_interp_lev, wrf_mid_lev and wrf_diff_lev_nodes apply), and cfn, cfn1 (WRF's extrapolation weights from the top two layers to the lid, read by this file's wrf_lid_extrap, which wrf_mid_lev applies). Map factors (msftx, msfty and the u- and v-point factors) and the hybrid-coordinate coefficients (c1h, c2h, c1f, c2f) multiply operators in the consuming component's equations and are not read by these rules. ONE CLOSURE PER AXIS: each axis's _open and _periodic rules (advection, wrf_diff_*, and the wrf_avg_* averages) match the same expressions at the same priority, so a model imports one closure per axis; with both imported the first declared would apply silently. STAGGERED PRODUCTS: a rule is scoped to the exact declared shapes of its operands (esm-spec 9.6.1 where), so an advecting mass flux that WRF averages to another point is the consumer's observed on that point's shape, e.g. (ru[i] + ru[i+1])/2 on [x, y, lev] for the advection of u along x, and a mass-point coefficient of a face term is averaged with wrf_avg_x / wrf_avg_y. WRF writes its advection in flux form on coupled variables: d(mu q)/dt = -m_x d(U q)/dx - m_y d(V q)/dy - d(W q)/deta with U = mu u/m_y (WRF ru), V = mu v/m_x (rv) and W = ww (rom); the advection rules lower the three derivatives of products; the momentum rules lower the same derivatives for u, v and w, with the advecting flux averaged to the faces of the momentum point's control volume.",
     "license": "MIT",
     "tags": [
       "esd:grid",
@@ -109,6 +109,66 @@
             "args": [
               "w_km1",
               "f_km1"
+            ]
+          }
+        ]
+      }
+    },
+    "wrf_ground_extrap": {
+      "params": [
+        "f_1",
+        "f_2",
+        "f_3"
+      ],
+      "description": "WRF's extrapolation of a layer field to the ground (interface 1) from the lowest three layers, f_1 the lowest: cf1 f_1 + cf2 f_2 + cf3 f_3, with the consumer's free names cf1, cf2, cf3 (WRF's weights from the lowest three half levels, module_initialize_*.F). wrf_interp_lev, wrf_mid_lev_u, wrf_mid_lev_v and wrf_diff_lev_nodes apply it at k = 1.",
+      "body": {
+        "op": "+",
+        "args": [
+          {
+            "op": "*",
+            "args": [
+              "cf1",
+              "f_1"
+            ]
+          },
+          {
+            "op": "*",
+            "args": [
+              "cf2",
+              "f_2"
+            ]
+          },
+          {
+            "op": "*",
+            "args": [
+              "cf3",
+              "f_3"
+            ]
+          }
+        ]
+      }
+    },
+    "wrf_lid_extrap": {
+      "params": [
+        "f_n",
+        "f_nm1"
+      ],
+      "description": "WRF's extrapolation of a layer field to the model top (interface NLEV+1) from the top two layers, f_n the top one: cfn f_n + cfn1 f_nm1, with the consumer's free names cfn, cfn1 (WRF's weights from the top two half levels). wrf_mid_lev_u and wrf_mid_lev_v apply it at k = NLEV+1.",
+      "body": {
+        "op": "+",
+        "args": [
+          {
+            "op": "*",
+            "args": [
+              "cfn",
+              "f_n"
+            ]
+          },
+          {
+            "op": "*",
+            "args": [
+              "cfn1",
+              "f_nm1"
             ]
           }
         ]

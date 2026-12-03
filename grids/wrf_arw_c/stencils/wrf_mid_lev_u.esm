@@ -1,0 +1,311 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_mid_lev_u",
+    "description": "WRF-ARW interpolation of a horizontal velocity from the layers to the interfaces with equal weights, as rhs_ph has it (module_big_step_utilities_em.F: (u(i,k,j) + u(i,k-1,j)) times 0.25 = the mean times 0.5): wrf_mid_lev(f) for f [x_stag, y, lev] gives (f[k-1] + f[k])/2 on the interior interfaces k = 2..NLEV, WRF's linear extrapolation wrf_lid_extrap (grid.esm), cfn f[NLEV] + cfn1 f[NLEV-1], to the model top k = NLEV+1 (rhs_ph's k = kte rows: cfn*u(k-1) + cfn1*u(k-2)), and wrf_ground_extrap (grid.esm), cf1 f[1] + cf2 f[2] + cf3 f[3], at the ground (k = 1), the extrapolation wrf_interp_lev uses there; WRF applies no geopotential tendency at the ground, so that end is a closure for completeness. cf1-cf3, cfn and cfn1 are the consumer's free names. Note the interior weights are 1/2, not fnm/fnp: rhs_ph's horizontal transport and its vertical transport interpolate differently. Shape [x_stag, y, lev_nodes]. One of the overloads of wrf_mid_lev, scoped by the exact shape of its operand.",
+    "license": "MIT",
+    "tags": [
+      "esd:stencil",
+      "family:wrf_arw",
+      "grid:wrf_arw_c",
+      "op:interpolation",
+      "order:2",
+      "bc:wall",
+      "axes:x_stag,y,lev_nodes",
+      "stencil_width:3"
+    ],
+    "references": [
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Chapter 3 (temporal and spatial discretization, advection).",
+        "doi": "10.5065/1dfh-6p97"
+      },
+      {
+        "citation": "Wicker, L. J., and W. C. Skamarock (2002). Time-splitting methods for elastic models using forward time schemes. Monthly Weather Review, 130(8), 2088-2097.",
+        "doi": "10.1175/1520-0493(2002)130<2088:TSMFEM>2.0.CO;2"
+      }
+    ]
+  },
+  "operator_imports": [
+    {
+      "ref": "../grid.esm"
+    }
+  ],
+  "operators": {
+    "wrf_mid_lev_u": {
+      "params": [
+        "f"
+      ],
+      "where": {
+        "f": {
+          "shape": [
+            "x_stag",
+            "y",
+            "lev"
+          ]
+        }
+      },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NX",
+                  1
+                ]
+              }
+            ],
+            [
+              1,
+              "NY"
+            ],
+            [
+              2,
+              "NLEV"
+            ]
+          ],
+          [
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NX",
+                  1
+                ]
+              }
+            ],
+            [
+              1,
+              "NY"
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NX",
+                  1
+                ]
+              }
+            ],
+            [
+              1,
+              "NY"
+            ],
+            [
+              {
+                "op": "+",
+                "args": [
+                  "NLEV",
+                  1
+                ]
+              },
+              {
+                "op": "+",
+                "args": [
+                  "NLEV",
+                  1
+                ]
+              }
+            ]
+          ]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x_stag"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": [
+                2,
+                "NLEV"
+              ]
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                0.5,
+                {
+                  "op": "+",
+                  "args": [
+                    {
+                      "op": "index",
+                      "args": [
+                        "f",
+                        "i",
+                        "j",
+                        {
+                          "op": "-",
+                          "args": [
+                            "k",
+                            1
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "index",
+                      "args": [
+                        "f",
+                        "i",
+                        "j",
+                        "k"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x_stag"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": [
+                1,
+                1
+              ]
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_ground_extrap",
+              "bindings": {
+                "f_1": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    1
+                  ]
+                },
+                "f_2": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    2
+                  ]
+                },
+                "f_3": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    3
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x_stag"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": [
+                {
+                  "op": "+",
+                  "args": [
+                    "NLEV",
+                    1
+                  ]
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    "NLEV",
+                    1
+                  ]
+                }
+              ]
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_lid_extrap",
+              "bindings": {
+                "f_n": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    "NLEV"
+                  ]
+                },
+                "f_nm1": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    {
+                      "op": "-",
+                      "args": [
+                        "NLEV",
+                        1
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "defines": "wrf_mid_lev"
+    }
+  }
+}
