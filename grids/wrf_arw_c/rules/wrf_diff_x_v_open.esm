@@ -2,7 +2,7 @@
   "esm": "2.4.0",
   "metadata": {
     "name": "wrf_diff_x_v_open",
-    "description": "The WRF-ARW C-grid two-point derivative along x of a field on the v points onto the corners of the horizontal grid (the v faces along x, x_stag x y_stag): matches partial(f, x) for f [x, y_stag, lev] and lowers it to rdx (f[i] - f[i-1]) on face i (the face between points i-1 and i), shape [x_stag, y_stag, lev]. It is the cross-derivative of v in WRF's horizontal diffusion of v (horizontal_diffusion 'v': field(i,k,j)-field(i-1,k,j) times the four-cell mean of (c1 mu + c2) and K at the corner); WRF's constant-K diffusion on eta surfaces (diff_opt 1, module_big_step_utilities_em.F horizontal_diffusion: the tendency of a field is m m [ d/dx( K (c1 mu + c2) (m/m) df/dx ) + d/dy( ... ) ] with every coefficient taken at the point of the flux). OPEN or specified boundaries: 0 on the edge faces 1 and NX+1, which only feed the edge points WRF does not diffuse there (horizontal_diffusion starts at ids+1 and stops one short of the last point on an open, specified or nested edge; see wrf_interior_x). Import either this rule or its periodic twin for a model, not both: they match the same derivative at the same priority.",
+    "description": "The WRF-ARW C-grid two-point derivative along x of a field on the v points onto the corners of the horizontal grid (the v faces along x, x_stag x y_stag): matches partial(f, x) for f [x, y_stag, lev] and lowers it to rdx (f[i] - f[i-1]) on face i (the face between points i-1 and i), shape [x_stag, y_stag, lev]. It is the cross-derivative of v in WRF's horizontal diffusion of v (horizontal_diffusion 'v': field(i,k,j)-field(i-1,k,j) times the four-cell mean of (c1 mu + c2) and K at the corner); WRF's constant-K diffusion on eta surfaces (diff_opt 1, module_big_step_utilities_em.F horizontal_diffusion: the tendency of a field is m m [ d/dx( K (c1 mu + c2) (m/m) df/dx ) + d/dy( ... ) ] with every coefficient taken at the point of the flux). OPEN or specified boundaries: 0 on the edge faces 1 and NX+1, which only feed the edge points WRF does not diffuse there (horizontal_diffusion starts at ids+1 and stops one short of the last point on an open, specified or nested edge; see wrf_interior_x). Import either this rule or its periodic twin for a model, not both: they match the same derivative at the same priority. The interior faces apply the two-point difference wrf_flux_div (stencils/).",
     "license": "MIT",
     "tags": [
       "esd:rule",
@@ -25,6 +25,9 @@
   "operator_imports": [
     {
       "ref": "../grid.esm"
+    },
+    {
+      "ref": "../stencils/wrf_flux_div.esm"
     }
   ],
   "operators": {
@@ -150,39 +153,36 @@
               }
             },
             "expr": {
-              "op": "*",
-              "args": [
-                "rdx",
-                {
-                  "op": "-",
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_flux_div",
+              "bindings": {
+                "rd": "rdx",
+                "F_lo": {
+                  "op": "index",
                   "args": [
+                    "f",
                     {
-                      "op": "index",
+                      "op": "-",
                       "args": [
-                        "f",
                         "i",
-                        "j",
-                        "k"
+                        1
                       ]
                     },
-                    {
-                      "op": "index",
-                      "args": [
-                        "f",
-                        {
-                          "op": "-",
-                          "args": [
-                            "i",
-                            1
-                          ]
-                        },
-                        "j",
-                        "k"
-                      ]
-                    }
+                    "j",
+                    "k"
+                  ]
+                },
+                "F_hi": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    "k"
                   ]
                 }
-              ]
+              }
             }
           },
           {
