@@ -1,0 +1,113 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_integral_lev_nodes_cumulative_from_bottom",
+    "description": "Cumulative integral in eta from the ground to each interface on the WRF-ARW grid: matches integral(f, var: lev, lower: z_sfc, upper: lev_nodes) for f [x, y, lev] and lowers it to F[k] = sum over the layers m < k of f[m] dnw[m] on the interfaces k of lev_nodes, shape [x, y, lev_nodes] (F[1] = 0 at the ground, F[NLEV+1] the whole column). dnw [lev] is the consumer's layer thickness in eta (negative). It is the bottom-up sweep of calc_ww_cp, ww(k) = ww(k-1) - dnw(k-1)*(c1h(k-1) dmdt + divv(k-1)/dnw(k-1)), which unrolls to ww = -integral(c1h dmdt + m_x div, lev, z_sfc, lev_nodes): a prefix sum of the ORIGINAL layer values, so no recurrence is needed. AT THE LID the result at node NLEV+1 is the whole-column integral. WRF instead sets ww(kte) = 0 outright; the two agree analytically (the column sum of c1h dnw is -1, so the dmdt term cancels the column divergence), but this rule's value carries the roundoff of the sum. A consumer that needs ww to be exactly zero at the lid sets that node itself.",
+    "license": "MIT",
+    "tags": [
+      "esd:rule",
+      "family:wrf_arw",
+      "grid:wrf_arw_c",
+      "op:integral",
+      "order:1",
+      "bc:any",
+      "axes:x,y,lev_nodes",
+      "spec:9.6.8"
+    ],
+    "references": [
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Chapter 3 (temporal and spatial discretization, advection).",
+        "doi": "10.5065/1dfh-6p97"
+      },
+      {
+        "citation": "Wicker, L. J., and W. C. Skamarock (2002). Time-splitting methods for elastic models using forward time schemes. Monthly Weather Review, 130(8), 2088-2097.",
+        "doi": "10.1175/1520-0493(2002)130<2088:TSMFEM>2.0.CO;2"
+      }
+    ]
+  },
+  "operator_imports": [
+    {
+      "ref": "../grid.esm"
+    }
+  ],
+  "operators": {
+    "wrf_integral_lev_nodes_cumulative_from_bottom": {
+      "params": [
+        "f"
+      ],
+      "priority": 10,
+      "match": {
+        "op": "integral",
+        "args": [
+          "f"
+        ],
+        "var": "lev",
+        "lower": "z_sfc",
+        "upper": "lev_nodes"
+      },
+      "where": {
+        "f": {
+          "shape": [
+            "x",
+            "y",
+            "lev"
+          ]
+        }
+      },
+      "body": {
+        "op": "faq",
+        "output_idx": [
+          "i",
+          "j",
+          "k"
+        ],
+        "reduce": "+",
+        "args": [
+          "f"
+        ],
+        "ranges": {
+          "i": {
+            "from": "x"
+          },
+          "j": {
+            "from": "y"
+          },
+          "k": {
+            "from": "lev_nodes"
+          },
+          "m": {
+            "from": "lev"
+          }
+        },
+        "filter": {
+          "op": "<",
+          "args": [
+            "m",
+            "k"
+          ]
+        },
+        "expr": {
+          "op": "*",
+          "args": [
+            {
+              "op": "index",
+              "args": [
+                "f",
+                "i",
+                "j",
+                "m"
+              ]
+            },
+            {
+              "op": "index",
+              "args": [
+                "dnw",
+                "m"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
