@@ -1,0 +1,367 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_diffusion_v_x_periodic",
+    "description": "MMS driver for grids/wrf_arw_c/rules/wrf_diff_x_v_periodic and rules/wrf_div_x_v (the along-x diffusion of v in WRF-ARW's constant-K horizontal_diffusion 'v', diff_opt 1, on a periodic x): forced-steady diffusion d v/dt = K partial(partial(v, x), x) + K g of a field v on the v points [x, y_stag, lev] over the unit periodic interval in x, with uniform K = 1. The inner derivative wrf_diff_x_v_periodic takes v to the corners [x_stag, y_stag, lev] (its wrapped seam faces 1 and NX+1 included); the outer wrf_div_x_v takes the corner field back to the v points. Manufactured STEADY solution v*(x) = sin(2 pi x), held by the exactly matching forcing K g with g = 4 pi^2 sin(2 pi x), so the discrete field drifts only by the truncation of the composed three-point Laplacian, -(dx^2/12) v'''', O(dx^2), which the assertions and the convergence sweep measure. y and lev are PASSIVE (NY = NLEV = 1, closed at the import edges). Geometry contract (grids/wrf_arw_c/grid.esm): rdx = NX (1/dx on the unit interval, an observed multiplying by the metaparameter NAME so the sweep keeps it consistent). The ic and the forcing apply mesh/wrf_mms_periodic's mode; BUILD-TIME SCOPE CAVEAT (AGENTS.md): the references spell the point centres x_i = (i - 1/2)/NX inline.",
+    "license": "MIT",
+    "tags": [
+      "esd:problem",
+      "grid:wrf_arw_c",
+      "equation:diffusion",
+      "mms"
+    ],
+    "references": [
+      {
+        "citation": "Roache, P. J. (2002). Code verification by the method of manufactured solutions. J. Fluids Eng. 124(1), 4-10.",
+        "doi": "10.1115/1.1436090"
+      },
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Section 4.2 (explicit spatial diffusion).",
+        "doi": "10.5065/1dfh-6p97"
+      }
+    ]
+  },
+  "metaparameters": {
+    "NY": {
+      "type": "integer",
+      "default": 1,
+      "description": "Cells along y, closed to 1: y is passive here. Declared in this document and passed to the rules' import edges (esm-spec 9.7.6 bindings flow down only)."
+    },
+    "NLEV": {
+      "type": "integer",
+      "default": 1,
+      "description": "Layers along lev, closed to 1: lev is passive here (no vertical rule is imported)."
+    }
+  },
+  "models": {
+    "WrfDiffusionVXPeriodic": {
+      "operator_imports": [
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_diff_x_v_periodic.esm",
+          "bindings": {
+            "NY": "NY",
+            "NLEV": "NLEV"
+          }
+        },
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_div_x_v.esm",
+          "bindings": {
+            "NY": "NY",
+            "NLEV": "NLEV"
+          }
+        },
+        {
+          "ref": "../grids/wrf_arw_c/mesh/wrf_mms_periodic.esm"
+        }
+      ],
+      "variables": {
+        "v": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "x",
+            "y_stag",
+            "lev"
+          ],
+          "description": "Diffused field on the v points (dimensionless; WRF's v in the consumer)."
+        },
+        "K": {
+          "type": "parameter",
+          "units": "m^2/s",
+          "default": 1.0,
+          "description": "Uniform diffusivity (the consumer's corner mean of K (c1 mu + c2))."
+        },
+        "rdx": {
+          "type": "unknown",
+          "units": "1/m",
+          "description": "1/dx = NX on the unit interval: the grid's rdx free name."
+        },
+        "dvdx": {
+          "type": "unknown",
+          "units": "1/m",
+          "shape": [
+            "x_stag",
+            "y_stag",
+            "lev"
+          ],
+          "description": "partial(v, x) on the corners: wrf_diff_x_v_periodic."
+        },
+        "g": {
+          "type": "unknown",
+          "units": "1/m^2",
+          "shape": [
+            "x",
+            "y_stag",
+            "lev"
+          ],
+          "description": "-d2v*/dx2 = 4 pi^2 sin(2 pi x), the manufactured forcing's shape."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "v"
+            ]
+          },
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_mms_mode",
+              "bindings": {
+                "i": "i",
+                "N": "NX"
+              }
+            }
+          }
+        },
+        {
+          "lhs": "dvdx",
+          "rhs": {
+            "op": "partial",
+            "args": [
+              "v"
+            ],
+            "wrt": "x"
+          }
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "v"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "*",
+            "args": [
+              "K",
+              {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "partial",
+                    "args": [
+                      "dvdx"
+                    ],
+                    "wrt": "x"
+                  },
+                  "g"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "lhs": "rdx",
+          "rhs": {
+            "op": "*",
+            "args": [
+              {
+                "op": "const",
+                "args": [],
+                "value": 1,
+                "units": "1/m"
+              },
+              "NX"
+            ]
+          }
+        },
+        {
+          "lhs": "g",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "const",
+                  "args": [],
+                  "value": 39.47841760435743,
+                  "units": "1/m^2"
+                },
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "wrf_mms_mode",
+                  "bindings": {
+                    "i": "i",
+                    "N": "NX"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tests": [
+        {
+          "id": "mms_steady_v_x_periodic_o2",
+          "description": "Manufactured steady solution v*(x) = sin(2 pi x) on the v points with K = 1. The t = 0 assertion pins the ic wiring; the t = 0.1 assertion bounds the truncation drift against the same steady reference at the default NX = 64 (L2 error 7.9e-4 with the julia reference against EarthSciAST main 701377c65; observed orders 2.03, 2.01, 2.00 over N = 8..64; the per-resolution errors are pinned in tests/conformance/convergence/wrf_diffusion_v_x_periodic/golden/errors.json). References at the point centres (i - 1/2)/NX, inline.",
+          "time_span": {
+            "start": 0.0,
+            "end": 0.1
+          },
+          "assertions": [
+            {
+              "variable": "v",
+              "time": 0.0,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 1e-09
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x"
+                  },
+                  "j": {
+                    "from": "y_stag"
+                  },
+                  "k": {
+                    "from": "lev"
+                  }
+                },
+                "expr": {
+                  "op": "sin",
+                  "args": [
+                    {
+                      "op": "*",
+                      "args": [
+                        6.283185307179586,
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                0.5
+                              ]
+                            },
+                            {
+                              "op": "/",
+                              "args": [
+                                1,
+                                "NX"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "variable": "v",
+              "time": 0.1,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 0.001
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x"
+                  },
+                  "j": {
+                    "from": "y_stag"
+                  },
+                  "k": {
+                    "from": "lev"
+                  }
+                },
+                "expr": {
+                  "op": "sin",
+                  "args": [
+                    {
+                      "op": "*",
+                      "args": [
+                        6.283185307179586,
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "op": "-",
+                              "args": [
+                                "i",
+                                0.5
+                              ]
+                            },
+                            {
+                              "op": "/",
+                              "args": [
+                                1,
+                                "NX"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

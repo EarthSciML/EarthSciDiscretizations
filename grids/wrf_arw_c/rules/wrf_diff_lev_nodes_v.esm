@@ -1,0 +1,345 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_diff_lev_nodes_v",
+    "description": "The WRF-ARW derivative with respect to eta of a layer field on the v points onto the interfaces: matches partial(f, lev) for f [x, y_stag, lev] and lowers it to rdn[k] (f[k] - f[k-1]) on the interior interfaces k = 2..NLEV (rdn, the consumer's free name over lev_nodes, negative), shape [x, y_stag, lev_nodes]. The v-point overload of wrf_diff_lev_nodes, with the same closures at the two ends: 2 rdnw[NLEV] (0 - f[NLEV]) at the model top and 2 rdnw[1] (f[1] - wrf_ground_extrap) at the ground. The interior is the gradient in WRF's vertical diffusion of v (module_big_step_utilities_em.F vertical_diffusion_v: rdn(k+1)*(field(i,k+1,j)-field(i,k,j)) for the flux through interface k+1); that routine sets its own end fluxes (a frozen lowest layer and an undiffused top layer), so a consumer of the ends there overrides them.",
+    "license": "MIT",
+    "tags": [
+      "esd:rule",
+      "family:wrf_arw",
+      "grid:wrf_arw_c",
+      "op:gradient",
+      "order:2",
+      "bc:wall",
+      "axes:x,y_stag,lev_nodes",
+      "stencil_width:3",
+      "spec:9.6.8"
+    ],
+    "references": [
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Chapter 3 (temporal and spatial discretization, advection) and section 4.2 (explicit spatial diffusion).",
+        "doi": "10.5065/1dfh-6p97"
+      }
+    ]
+  },
+  "operator_imports": [
+    {
+      "ref": "../grid.esm"
+    }
+  ],
+  "operators": {
+    "wrf_diff_lev_nodes_v": {
+      "params": [
+        "f"
+      ],
+      "priority": 10,
+      "match": {
+        "op": "partial",
+        "args": [
+          "f"
+        ],
+        "wrt": "lev"
+      },
+      "where": {
+        "f": {
+          "shape": [
+            "x",
+            "y_stag",
+            "lev"
+          ]
+        }
+      },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [
+            [
+              1,
+              "NX"
+            ],
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NY",
+                  1
+                ]
+              }
+            ],
+            [
+              2,
+              "NLEV"
+            ]
+          ],
+          [
+            [
+              1,
+              "NX"
+            ],
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NY",
+                  1
+                ]
+              }
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              "NX"
+            ],
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NY",
+                  1
+                ]
+              }
+            ],
+            [
+              {
+                "op": "+",
+                "args": [
+                  "NLEV",
+                  1
+                ]
+              },
+              {
+                "op": "+",
+                "args": [
+                  "NLEV",
+                  1
+                ]
+              }
+            ]
+          ]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": [
+                2,
+                "NLEV"
+              ]
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "index",
+                  "args": [
+                    "rdn",
+                    "k"
+                  ]
+                },
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "op": "index",
+                      "args": [
+                        "f",
+                        "i",
+                        "j",
+                        "k"
+                      ]
+                    },
+                    {
+                      "op": "index",
+                      "args": [
+                        "f",
+                        "i",
+                        "j",
+                        {
+                          "op": "-",
+                          "args": [
+                            "k",
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": [
+                1,
+                1
+              ]
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                2,
+                {
+                  "op": "index",
+                  "args": [
+                    "rdnw",
+                    1
+                  ]
+                },
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "op": "index",
+                      "args": [
+                        "f",
+                        "i",
+                        "j",
+                        1
+                      ]
+                    },
+                    {
+                      "op": "apply_operator",
+                      "args": [],
+                      "name": "wrf_ground_extrap",
+                      "bindings": {
+                        "f_1": {
+                          "op": "index",
+                          "args": [
+                            "f",
+                            "i",
+                            "j",
+                            1
+                          ]
+                        },
+                        "f_2": {
+                          "op": "index",
+                          "args": [
+                            "f",
+                            "i",
+                            "j",
+                            2
+                          ]
+                        },
+                        "f_3": {
+                          "op": "index",
+                          "args": [
+                            "f",
+                            "i",
+                            "j",
+                            3
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": [
+                {
+                  "op": "+",
+                  "args": [
+                    "NLEV",
+                    1
+                  ]
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    "NLEV",
+                    1
+                  ]
+                }
+              ]
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                2,
+                {
+                  "op": "index",
+                  "args": [
+                    "rdnw",
+                    "NLEV"
+                  ]
+                },
+                {
+                  "op": "-",
+                  "args": [
+                    0,
+                    {
+                      "op": "index",
+                      "args": [
+                        "f",
+                        "i",
+                        "j",
+                        "NLEV"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
