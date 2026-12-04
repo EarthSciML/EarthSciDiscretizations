@@ -3,7 +3,7 @@
  "metadata": {
   "name": "sedimentation_jh2010_step_arrival_density",
   "license": "MIT",
-  "description": "Density of departure layer m after one fallout step dt of the Juang & Hong (2010) scheme, before the remap back onto the fixed grid (WRF nislfv_rain_plm's qa = qq dz/dza): the layer's mass q[m] dz[m] spread over its arrival thickness (sedimentation_jh2010_step_arrival_thickness). Exactly q[m] at dt = 0. Index m = NLEV+1 is WRF's empty cell above the lid, qa(km+1) = 0.",
+  "description": "Density of departure layer m after one fallout step dt of the Juang & Hong (2010) scheme, before the remap back onto the fixed grid (WRF nislfv_rain_plm's qa = qq dz/dza): the layer's mass q[m] dz[m] spread over its arrival thickness (sedimentation_jh2010_step_arrival_thickness). Exactly q[m] at dt = 0. Index m = NLEV+1 is WRF's empty cell above the lid, qa(km+1) = 0. Its arrival thickness s[NLEV+1] = -W[NLEV] dt is exactly 0 whenever the top layer does not fall, so the divisor is guarded too (1 above the lid, where the quotient is never selected): a backend that evaluates both branches of the selection eagerly (a vectorized where, a taped or reverse-mode derivative) then never forms 0/0, whose NaN would otherwise reach the half-jump of the top layer and its derivatives through the discarded branch.",
   "tags": [
    "esd:stencil",
    "family:finite_volume",
@@ -85,14 +85,27 @@
         ]
        },
        {
-        "op": "apply_operator",
-        "args": [],
-        "name": "sedimentation_jh2010_step_arrival_thickness",
-        "bindings": {
-         "W": "W",
-         "dt": "dt",
-         "m": "m"
-        }
+        "op": "ifelse",
+        "args": [
+         {
+          "op": ">",
+          "args": [
+           "m",
+           "NLEV"
+          ]
+         },
+         1,
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_arrival_thickness",
+          "bindings": {
+           "W": "W",
+           "dt": "dt",
+           "m": "m"
+          }
+         }
+        ]
        }
       ]
      }

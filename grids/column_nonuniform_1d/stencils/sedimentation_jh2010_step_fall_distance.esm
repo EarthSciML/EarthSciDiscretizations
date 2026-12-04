@@ -3,7 +3,7 @@
  "metadata": {
   "name": "sedimentation_jh2010_step_fall_distance",
   "license": "MIT",
-  "description": "How far face j of a falling column moves in one fallout step dt, s[j] >= 0, in the Juang & Hong (2010) scheme as WRF's nislfv_rain_plm takes it: the face speed -W_face (sedimentation_jh2010_step_face_velocity) times dt, after WRF's 'diffusivity of wi' clamp, which caps the compression of each layer at 5 % per step. The Fortran applies that clamp as a downward sweep, wi[k] <- wi[k+1] - 0.05 dz[k]/dt wherever (wi[k+1] - wi[k]) dt/dz[k] > 0.05, i.e. wi_c[k] = max(wi[k], wi_c[k+1] - 0.05 dz[k]/dt), reading the value it wrote one face up. That is not a recurrence (EqWeFiC CLAUDE.md test (a)): unrolled it is the suffix maximum of ORIGINAL values, wi_c[k] = max over i >= k of (wi[i] - 0.05 (z[i] - z[k])/dt), and max is exactly associative, so it is written here as a max-semiring reduction over the faces at and above j of the fall distance -W_face[i] dt less 0.05 of the height between face j and face i (the interface heights ze the consumer supplies). The lid face NLEV+1 is never clamped (the sweep starts below it). Multiplying by dt before the maximum keeps dt = 0 well defined (s = 0). The arrival height of face j is ze[j] - s[j].",
+  "description": "How far each face j = 1..NLEV+1 of a falling column moves in one fallout step dt, the array s[j] >= 0 (indexed by the template's output index j_fd), in the Juang & Hong (2010) scheme as WRF's nislfv_rain_plm takes it: the face speed -W_face (sedimentation_jh2010_step_face_velocity) times dt, after WRF's 'diffusivity of wi' clamp, which caps the compression of each layer at 5 % per step. The Fortran applies that clamp as a downward sweep, wi[k] <- wi[k+1] - 0.05 dz[k]/dt wherever (wi[k+1] - wi[k]) dt/dz[k] > 0.05, i.e. wi_c[k] = max(wi[k], wi_c[k+1] - 0.05 dz[k]/dt), reading the value it wrote one face up. That is not a recurrence (EqWeFiC CLAUDE.md test (a)): unrolled it is the suffix maximum of ORIGINAL values, wi_c[k] = max over i >= k of (wi[i] - 0.05 (z[i] - z[k])/dt), and max is exactly associative, so it is written here as a max-semiring reduction over the faces at and above j of the fall distance -W_face[i] dt less 0.05 of the height between face j and face i (the interface heights ze the consumer supplies). The lid face NLEV+1 is never clamped (the sweep starts below it). Multiplying by dt before the maximum keeps dt = 0 well defined (s = 0). The arrival height of face j is ze[j] - s[j]. The template is ARRAY-valued, over the faces, and its callers index it (index(sedimentation_jh2010_step_fall_distance(W, dt), j)) rather than binding a face: the array depends only on W, dt and the geometry, so a backend evaluates it once per column and every arrival quantity of the remap reads it in O(1) instead of re-reducing over the faces above (O(NLEV^2) per column for the step, not O(NLEV^3)).",
   "tags": [
    "esd:stencil",
    "family:finite_volume",
@@ -35,18 +35,29 @@
   "sedimentation_jh2010_step_fall_distance": {
    "params": [
     "W",
-    "dt",
-    "j"
+    "dt"
    ],
    "body": {
     "op": "faq",
-    "output_idx": [],
+    "output_idx": [
+     "j_fd"
+    ],
     "args": [
      "W",
      "ze"
     ],
     "semiring": "max_sum",
     "ranges": {
+     "j_fd": [
+      1,
+      {
+       "op": "+",
+       "args": [
+        "NLEV",
+        1
+       ]
+      }
+     ],
      "i_fd": [
       1,
       {
@@ -65,7 +76,7 @@
        "op": ">=",
        "args": [
         "i_fd",
-        "j"
+        "j_fd"
        ]
       },
       {
@@ -109,7 +120,7 @@
              "op": "index",
              "args": [
               "ze",
-              "j"
+              "j_fd"
              ]
             }
            ]
@@ -130,7 +141,7 @@
            "name": "sedimentation_jh2010_step_face_velocity",
            "bindings": {
             "W": "W",
-            "j": "j"
+            "j": "j_fd"
            }
           }
          ]
