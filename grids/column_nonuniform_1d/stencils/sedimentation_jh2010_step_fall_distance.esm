@@ -1,0 +1,146 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "sedimentation_jh2010_step_fall_distance",
+  "license": "MIT",
+  "description": "How far face j of a falling column moves in one fallout step dt, s[j] >= 0, in the Juang & Hong (2010) scheme as WRF's nislfv_rain_plm takes it: the face speed -W_face (sedimentation_jh2010_step_face_velocity) times dt, after WRF's 'diffusivity of wi' clamp, which caps the compression of each layer at 5 % per step. The Fortran applies that clamp as a downward sweep, wi[k] <- wi[k+1] - 0.05 dz[k]/dt wherever (wi[k+1] - wi[k]) dt/dz[k] > 0.05, i.e. wi_c[k] = max(wi[k], wi_c[k+1] - 0.05 dz[k]/dt), reading the value it wrote one face up. That is not a recurrence (EqWeFiC CLAUDE.md test (a)): unrolled it is the suffix maximum of ORIGINAL values, wi_c[k] = max over i >= k of (wi[i] - 0.05 (z[i] - z[k])/dt), and max is exactly associative, so it is written here as a max-semiring reduction over the faces at and above j of the fall distance -W_face[i] dt less 0.05 of the height between face j and face i (the interface heights ze the consumer supplies). The lid face NLEV+1 is never clamped (the sweep starts below it). Multiplying by dt before the maximum keeps dt = 0 well defined (s = 0). The arrival height of face j is ze[j] - s[j].",
+  "tags": [
+   "esd:stencil",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "op:interpolate",
+   "axes:lev",
+   "stencil_width:global",
+   "scheme:semi_lagrangian_plm"
+  ],
+  "references": [
+   {
+    "citation": "Juang, H.-M. H., & Hong, S.-Y. (2010). Forward semi-Lagrangian advection with mass conservation and positive definiteness for falling hydrometeors. Monthly Weather Review, 138(5), 1778-1791.",
+    "doi": "10.1175/2009MWR3109.1"
+   },
+   {
+    "citation": "WRF v4.8.0 / NCAR MMM-physics 550b5b4, phys/physics_mmm/mp_wsm6.F90, subroutines nislfv_rain_plm (lines 1879-2122) and nislfv_rain_plm6 (2125-2400)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "sedimentation_jh2010_step_face_velocity.esm"
+  }
+ ],
+ "operators": {
+  "sedimentation_jh2010_step_fall_distance": {
+   "params": [
+    "W",
+    "dt",
+    "j"
+   ],
+   "body": {
+    "op": "faq",
+    "output_idx": [],
+    "args": [
+     "W",
+     "ze"
+    ],
+    "semiring": "max_sum",
+    "ranges": {
+     "i_fd": [
+      1,
+      {
+       "op": "+",
+       "args": [
+        "NLEV",
+        1
+       ]
+      }
+     ]
+    },
+    "expr": {
+     "op": "ifelse",
+     "args": [
+      {
+       "op": ">=",
+       "args": [
+        "i_fd",
+        "j"
+       ]
+      },
+      {
+       "op": "-",
+       "args": [
+        {
+         "op": "*",
+         "args": [
+          {
+           "op": "-",
+           "args": [
+            {
+             "op": "apply_operator",
+             "args": [],
+             "name": "sedimentation_jh2010_step_face_velocity",
+             "bindings": {
+              "W": "W",
+              "j": "i_fd"
+             }
+            }
+           ]
+          },
+          "dt"
+         ]
+        },
+        {
+         "op": "*",
+         "args": [
+          0.05,
+          {
+           "op": "-",
+           "args": [
+            {
+             "op": "index",
+             "args": [
+              "ze",
+              "i_fd"
+             ]
+            },
+            {
+             "op": "index",
+             "args": [
+              "ze",
+              "j"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "op": "*",
+       "args": [
+        {
+         "op": "-",
+         "args": [
+          {
+           "op": "apply_operator",
+           "args": [],
+           "name": "sedimentation_jh2010_step_face_velocity",
+           "bindings": {
+            "W": "W",
+            "j": "j"
+           }
+          }
+         ]
+        },
+        "dt"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ }
+}

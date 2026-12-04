@@ -1,0 +1,200 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "sedimentation_jh2010_arrival_density_ast_fixture",
+    "description": "AST-expansion conformance fixture for grids/column_nonuniform_1d/rules/sedimentation_jh2010_arrival_density, the dt -> 0 lowering of the rewrite target sedimentation_arrival_density(W, q): with only the limit family imported (this rule and sedimentation_jh2010_flux_D_lev) it must lower to q itself, so that a consumer's mean departure/arrival velocity reduces exactly to its departure velocity. Same column as the limit rule's fixture (NLEV = 8, mesh/mms_column.esm).",
+    "license": "MIT",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:column_nonuniform_1d",
+      "rule:sedimentation_jh2010_arrival_density"
+    ]
+  },
+  "models": {
+    "SedimentationJh2010ArrivalDensityAst": {
+      "operator_imports": [
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/sedimentation_jh2010_flux_D_lev.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/sedimentation_jh2010_arrival_density.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/mesh/mms_column.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        }
+      ],
+      "variables": {
+        "q": {
+          "type": "unknown",
+          "units": "kg/m^3",
+          "shape": [
+            "lev"
+          ],
+          "description": "Falling density over the lev index set."
+        },
+        "W": {
+          "type": "unknown",
+          "units": "m/s",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer-centred downward velocity -(1 + zc)."
+        },
+        "ze": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev_nodes"
+          ],
+          "description": "Interface coordinates of the quadratic-stretch test column, ze[kn] = 0.6 ((kn-1)/NLEV) + 0.4 ((kn-1)/NLEV)^2 for kn = 1..NLEV+1, taken from the grid's shared fixture library mesh/mms_column.esm (template mms_column_ze) with NLEV bound to 8 at the import edge: the single geometry input of the grid's edge-array contract."
+        },
+        "zc": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer centres, grid-derived by applying column_cell_center to ze."
+        },
+        "dz": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer thicknesses, grid-derived by applying column_cell_thickness to ze."
+        },
+        "qa": {
+          "type": "unknown",
+          "units": "kg/m^3",
+          "shape": [
+            "lev"
+          ],
+          "description": "Arrival density of each layer after one fallout step, the rewrite target sedimentation_arrival_density(W, q)."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "q"
+            ]
+          },
+          "rhs": 0.0
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "q"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "-",
+            "args": [
+              {
+                "op": "partial",
+                "args": [
+                  {
+                    "op": "*",
+                    "args": [
+                      "W",
+                      "q"
+                    ]
+                  }
+                ],
+                "wrt": "lev"
+              }
+            ]
+          }
+        },
+        {
+          "lhs": "W",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "-",
+              "args": [
+                {
+                  "op": "+",
+                  "args": [
+                    1.0,
+                    {
+                      "op": "index",
+                      "args": [
+                        "zc",
+                        "i"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "ze",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "mms_column_ze",
+            "bindings": {}
+          }
+        },
+        {
+          "lhs": "zc",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_center",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        },
+        {
+          "lhs": "dz",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_thickness",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        },
+        {
+          "lhs": "qa",
+          "rhs": {
+            "op": "sedimentation_arrival_density",
+            "args": [
+              "W",
+              "q"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

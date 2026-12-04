@@ -1,0 +1,132 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "sedimentation_jh2010_step_arrival_thickness",
+  "license": "MIT",
+  "description": "Thickness of layer m of a falling column after one fallout step dt of the Juang & Hong (2010) scheme (WRF nislfv_rain_plm's dza): each face j moves down by s[j] (sedimentation_jh2010_step_fall_distance), so departure layer m arrives with thickness dz[m] - (s[m+1] - s[m]) for m <= NLEV. Written as that difference, not as a difference of arrival heights, so that it is exactly dz[m] at dt = 0. The clamp inside s bounds the compression, so the result is at least 0.95 dz[m]. Index m = NLEV+1 is WRF's empty cell above the lid, dza(km+1) = zi(km+1) - za(km+1) = s[NLEV+1], which only the reconstruction in the top layer reads. Reads beyond the column are clamped and never selected.",
+  "tags": [
+   "esd:stencil",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "axes:lev",
+   "stencil_width:global",
+   "scheme:semi_lagrangian_plm",
+   "op:interpolate"
+  ],
+  "references": [
+   {
+    "citation": "Juang, H.-M. H., & Hong, S.-Y. (2010). Forward semi-Lagrangian advection with mass conservation and positive definiteness for falling hydrometeors. Monthly Weather Review, 138(5), 1778-1791.",
+    "doi": "10.1175/2009MWR3109.1"
+   },
+   {
+    "citation": "WRF v4.8.0 / NCAR MMM-physics 550b5b4, phys/physics_mmm/mp_wsm6.F90, subroutines nislfv_rain_plm (lines 1879-2122) and nislfv_rain_plm6 (2125-2400)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "sedimentation_jh2010_step_fall_distance.esm"
+  }
+ ],
+ "operators": {
+  "sedimentation_jh2010_step_arrival_thickness": {
+   "params": [
+    "W",
+    "dt",
+    "m"
+   ],
+   "body": {
+    "op": "ifelse",
+    "args": [
+     {
+      "op": ">",
+      "args": [
+       "m",
+       "NLEV"
+      ]
+     },
+     {
+      "op": "apply_operator",
+      "args": [],
+      "name": "sedimentation_jh2010_step_fall_distance",
+      "bindings": {
+       "W": "W",
+       "dt": "dt",
+       "j": {
+        "op": "+",
+        "args": [
+         "NLEV",
+         1
+        ]
+       }
+      }
+     },
+     {
+      "op": "-",
+      "args": [
+       {
+        "op": "index",
+        "args": [
+         "dz",
+         {
+          "op": "min",
+          "args": [
+           "m",
+           "NLEV"
+          ]
+         }
+        ]
+       },
+       {
+        "op": "-",
+        "args": [
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_fall_distance",
+          "bindings": {
+           "W": "W",
+           "dt": "dt",
+           "j": {
+            "op": "min",
+            "args": [
+             {
+              "op": "+",
+              "args": [
+               "m",
+               1
+              ]
+             },
+             {
+              "op": "+",
+              "args": [
+               "NLEV",
+               1
+              ]
+             }
+            ]
+           }
+          }
+         },
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_fall_distance",
+          "bindings": {
+           "W": "W",
+           "dt": "dt",
+           "j": "m"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}
