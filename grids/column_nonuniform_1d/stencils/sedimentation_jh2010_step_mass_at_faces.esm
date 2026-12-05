@@ -3,7 +3,7 @@
  "metadata": {
   "name": "sedimentation_jh2010_step_mass_at_faces",
   "license": "MIT",
-  "description": "Mass per unit area below each fixed face after one Juang & Hong (2010) fallout step. Build the NLEV arrival heights, thicknesses, densities and limited half-jumps as column arrays so each source layer’s reconstruction can be reused at every fixed face. At each face j, integrate each source layer m up to the clamped fraction (ze[j] - za[m])/dza[m] and sum in bottom-to-top order, as in sedimentation_jh2010_step_mass_below.",
+  "description": "Mass per unit area below each fixed face after one Juang & Hong (2010) fallout step: M[j] for j = 1..NLEV+1, M(z) the mass of the piecewise-linear arrival profile below z. The NLEV arrival densities, half-jumps, thicknesses and lower faces za[m] = ze[m] - s[m] (sedimentation_jh2010_step_arrival_density, _half_jump, _thickness, _fall_distance) are each built once as a column array, so every source layer's reconstruction is reused at every fixed face. At each face j the contributions of the source layers (sedimentation_jh2010_step_layer_mass_below at z = ze[j]) are summed in bottom-to-top order. The empty cell above the lid holds no mass and is not summed.",
   "tags": [
    "esd:stencil",
    "family:finite_volume",
@@ -29,7 +29,7 @@
   {"ref": "sedimentation_jh2010_step_arrival_thickness.esm"},
   {"ref": "sedimentation_jh2010_step_arrival_density.esm"},
   {"ref": "sedimentation_jh2010_step_arrival_half_jump.esm"},
-  {"ref": "sedimentation_jh2010_linear_layer_mass_below.esm"}
+  {"ref": "sedimentation_jh2010_step_layer_mass_below.esm"}
  ],
  "operators": {
   "sedimentation_jh2010_step_mass_at_faces": {
@@ -42,7 +42,7 @@
     "expr": {
      "op": "apply_operator",
      "args": [],
-     "name": "sedimentation_jh2010_linear_layer_mass_below",
+     "name": "sedimentation_jh2010_step_layer_mass_below",
      "bindings": {
       "qa": {
        "op": "index",
@@ -98,77 +98,37 @@
         "m_mb"
        ]
       },
-      "t": {
-       "op": "min",
+      "za": {
+       "op": "index",
        "args": [
         {
-         "op": "max",
-         "args": [
-          {
-           "op": "/",
-           "args": [
-            {
-             "op": "-",
-             "args": [
-              {"op": "index", "args": ["ze", "j_fixed"]},
-              {
-               "op": "index",
-               "args": [
-                {
-                 "op": "faq",
-                 "args": ["W", "ze", "dz"],
-                 "output_idx": ["m_arr"],
-                 "ranges": {"m_arr": [1, "NLEV"]},
-                 "expr": {
-                  "op": "-",
-                  "args": [
-                   {"op": "index", "args": ["ze", "m_arr"]},
-                   {
-                    "op": "index",
-                    "args": [
-                     {
-                      "op": "apply_operator",
-                      "args": [],
-                      "name": "sedimentation_jh2010_step_fall_distance",
-                      "bindings": {"W": "W", "dt": "dt"}
-                     },
-                     "m_arr"
-                    ]
-                   }
-                  ]
-                 }
-                },
-                "m_mb"
-               ]
-              }
-             ]
-            },
-            {
-             "op": "index",
-             "args": [
-              {
-               "op": "faq",
-               "args": ["W", "ze", "dz"],
-               "output_idx": ["m_arr"],
-               "ranges": {"m_arr": [1, "NLEV"]},
-               "expr": {
-                "op": "apply_operator",
-                "args": [],
-                "name": "sedimentation_jh2010_step_arrival_thickness",
-                "bindings": {"W": "W", "dt": "dt", "m": "m_arr"}
-               }
-              },
-              "m_mb"
-             ]
-            }
-           ]
-          },
-          0
-         ]
+         "op": "faq",
+         "args": ["W", "ze", "dz"],
+         "output_idx": ["m_arr"],
+         "ranges": {"m_arr": [1, "NLEV"]},
+         "expr": {
+          "op": "-",
+          "args": [
+           {"op": "index", "args": ["ze", "m_arr"]},
+           {
+            "op": "index",
+            "args": [
+             {
+              "op": "apply_operator",
+              "args": [],
+              "name": "sedimentation_jh2010_step_fall_distance",
+              "bindings": {"W": "W", "dt": "dt"}
+             },
+             "m_arr"
+            ]
+           }
+          ]
+         }
         },
-        1
+        "m_mb"
        ]
-      }
+      },
+      "z": {"op": "index", "args": ["ze", "j_fixed"]}
      }
     },
     "reduce": "+"
