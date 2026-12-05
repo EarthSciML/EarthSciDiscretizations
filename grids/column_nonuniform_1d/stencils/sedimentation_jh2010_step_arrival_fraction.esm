@@ -1,0 +1,83 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "sedimentation_jh2010_step_arrival_fraction",
+    "license": "MIT",
+    "description": "Fraction t in [0, 1] of arrival layer m (1 <= m <= NLEV) of a falling column that lies below height z after one fallout step dt of the Juang & Hong (2010) scheme: t = (z - za[m]) / dza[m] clamped to [0, 1], with za[m] = ze[m] - s[m] the layer's lower arrival face (s the fall distances, sedimentation_jh2010_step_fall_distance) and dza[m] its arrival thickness (sedimentation_jh2010_step_arrival_thickness, at least 0.95 dz[m], so the division is always defined). t = 0 for a layer wholly above z, 1 for one wholly below it, and the overlap fraction for the layer z cuts: the clamp is what replaces WRF nislfv_rain_plm's find_kb/find_kt search in the remap (sedimentation_jh2010_step_mass_below).",
+    "tags": [
+      "esd:stencil",
+      "family:finite_volume",
+      "grid:column_nonuniform_1d",
+      "axes:lev",
+      "stencil_width:global",
+      "scheme:semi_lagrangian_plm",
+      "op:interpolate"
+    ],
+    "references": [
+      {
+        "citation": "Juang, H.-M. H., & Hong, S.-Y. (2010). Forward semi-Lagrangian advection with mass conservation and positive definiteness for falling hydrometeors. Monthly Weather Review, 138(5), 1778-1791.",
+        "doi": "10.1175/2009MWR3109.1"
+      },
+      {
+        "citation": "WRF v4.8.0 / NCAR MMM-physics 550b5b4, phys/physics_mmm/mp_wsm6.F90, subroutines nislfv_rain_plm (lines 1879-2122) and nislfv_rain_plm6 (2125-2400)."
+      }
+    ]
+  },
+  "operator_imports": [
+    {"ref": "../grid.esm"},
+    {"ref": "sedimentation_jh2010_step_fall_distance.esm"},
+    {"ref": "sedimentation_jh2010_step_arrival_thickness.esm"}
+  ],
+  "operators": {
+    "sedimentation_jh2010_step_arrival_fraction": {
+      "params": ["W", "dt", "m", "z"],
+      "body": {
+        "op": "min",
+        "args": [
+          {
+            "op": "max",
+            "args": [
+              {
+                "op": "/",
+                "args": [
+                  {
+                    "op": "-",
+                    "args": [
+                      "z",
+                      {
+                        "op": "-",
+                        "args": [
+                          {"op": "index", "args": ["ze", "m"]},
+                          {
+                            "op": "index",
+                            "args": [
+                              {
+                                "op": "apply_operator",
+                                "args": [],
+                                "name": "sedimentation_jh2010_step_fall_distance",
+                                "bindings": {"W": "W", "dt": "dt"}
+                              },
+                              "m"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "apply_operator",
+                    "args": [],
+                    "name": "sedimentation_jh2010_step_arrival_thickness",
+                    "bindings": {"W": "W", "dt": "dt", "m": "m"}
+                  }
+                ]
+              },
+              0
+            ]
+          },
+          1
+        ]
+      }
+    }
+  }
+}

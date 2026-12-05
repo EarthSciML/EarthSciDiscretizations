@@ -1,0 +1,236 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "sedimentation_jh2010_step_flux_D_lev",
+  "license": "MIT",
+  "description": "FINITE-STEP lowering of the sedimentation flux divergence D(W*q, wrt: lev) on column_nonuniform_1d: the increment of ONE call of the Juang & Hong (2010) forward semi-Lagrangian fallout over a step dt_sed, as WRF's WSM6 applies it (nislfv_rain_plm for rain and cloud ice, nislfv_rain_plm6 for snow and graupel), divided by the step: D[k] = (q[k] - q_new[k]) / dt_sed. It is the finite-dt companion of sedimentation_jh2010_flux_D_lev, which is this operator's dt_sed -> 0 limit, and has the same contract (q the layer-centred falling density rho times a mixing ratio, W = -v_t <= 0 the signed layer velocity, the consumer writing dq/dt = -D(W*q, wrt: lev)/rho). It is imported at a HIGHER priority (20 against 10), so a document that already lowers D(W*q) with the limit rule switches to the finite step by importing this rule alongside it, and back by not importing it. WHY A RULE AND NOT AN INTEGRATOR METHOD. WSM6 is an operator-split scheme: its fallout is an in-place increment over its own sub-step, and the WRF dynamics never see a rate. The step is therefore a parameter of the tendency (EqWeFiC CLAUDE.md, 'An operator-split scheme joins an ODE document by exposing increment / dt_substep'), not the integrator's step, and the lowering of a spatial operator at a prescribed step is a discretization, which is this library's job. Nothing here iterates or adapts: one call of the semi-Lagrangian scheme is a closed-form map of the column. dt_sed is a free name resolved in the consumer, like dz and ze: a scalar parameter of the operator-split stage, prescribed once in the mounting document. It MUST be > 0: the fall distances and arrival densities are well defined at dt_sed = 0, but the final division by the step is not (q_new = q there, so D = 0/0). The dt_sed -> 0 limit is a limit, not a value of this operator; a document that wants it imports the limit rule alone. THE MAP, each piece one stencil template: (1) every face j (1..NLEV+1) moves down a distance s[j] = -W_face[j] dt_sed, W_face the scheme's third-order interface velocity (sedimentation_jh2010_step_face_velocity), after WRF's 'diffusivity of wi' clamp, which caps each layer's compression at 5 % per step; that clamp is a downward sweep in the Fortran and unrolls to a suffix maximum over the faces above (sedimentation_jh2010_step_fall_distance); (2) departure layer m arrives with thickness dza[m] = dz[m] - (s[m+1] - s[m]) and density qa[m] = q[m] dz[m]/dza[m], with an empty cell above the lid (sedimentation_jh2010_step_arrival_thickness, _arrival_density); (3) the arrival profile is piecewise linear with the scheme's own limited half-jump (sedimentation_jh2010_step_arrival_half_jump, the limit rule's sedimentation_jh2010_half_jump on arrival values), flat in the bottom layer; (4) the profile is remapped onto the fixed layers: q_new[k] = (M(ze[k+1]) - M(ze[k]))/dz[k], M(z) the mass of the arrival profile below z (sedimentation_jh2010_step_mass_below); mass that falls below ze[1] is the step's surface precipitation. WHAT IS NOT HERE. The Fortran's mean departure/arrival velocity iteration (iter = 1 for rain, snow and graupel) re-evaluates the fall-speed PHYSICS at the arrival densities; that belongs to the consumer, which passes the mean velocity as W (the arrival density it needs is the rewrite target sedimentation_arrival_density, lowered by sedimentation_jh2010_step_arrival_density_rule here and by the identity in the limit family). nislfv_rain_plm6's single velocity for snow and graupel is likewise the consumer's choice of W; the remap is per species. EXACTNESS. On 180 WRF storm columns (em_quarter_ss WSM6, qss_mp6_long WRF steps 60 and 150, dtcld 12 s) this closed form reproduces nislfv_rain_plm / nislfv_rain_plm6 run verbatim to 5e-15 (rain), 2e-14 (snow, graupel) and 7e-14 (ice) of the largest increment. No face of those columns trips the clamp, so it was checked separately against nislfv_rain_plm called directly (iter = 0) on three synthetic stretched 8-layer columns at dt_sed = 12 and 30 s -- one with a W == 0 layer (the face-velocity override), one with a fast layer over a slow one that clamps five faces and turns one interior face upward, and a top-loaded one -- to 2e-16 to 1e-15 of the largest tendency with TOP_LOSS = 1. B16. With TOP_LOSS = 1 it also reproduces the kernel's top-two-layer loss (EqWeFiC FORTRAN_BUGS B16); the default 0 keeps the step conservative. COST. The face distances are one array per column (sedimentation_jh2010_step_fall_distance is array-valued, a max-semiring reduction for each face, O(NLEV^2)) that every arrival quantity indexes rather than re-reduces, and that does not depend on k, m or z; each arrival quantity is then O(1), M(z) is O(NLEV), and the remap O(NLEV^2) per column. Valid for NLEV >= 4 and W <= 0.",
+  "tags": [
+   "esd:rule",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "op:advection",
+   "axes:lev",
+   "order:1",
+   "stencil_width:global",
+   "scheme:semi_lagrangian_plm_step",
+   "bc:no-inflow",
+   "form:flux",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "Juang, H.-M. H., & Hong, S.-Y. (2010). Forward semi-Lagrangian advection with mass conservation and positive definiteness for falling hydrometeors. Monthly Weather Review, 138(5), 1778-1791.",
+    "doi": "10.1175/2009MWR3109.1"
+   },
+   {
+    "citation": "WRF v4.8.0 / NCAR MMM-physics 550b5b4, phys/physics_mmm/mp_wsm6.F90, subroutines nislfv_rain_plm (lines 1879-2122) and nislfv_rain_plm6 (2125-2400)."
+   }
+  ]
+ },
+ "metaparameters": {
+  "TOP_LOSS": {
+   "type": "integer",
+   "default": 0,
+   "description": "Any nonzero value (conventionally 1) reproduces WRF's top-two-layer fallout loss (EqWeFiC FORTRAN_BUGS B16): after the remap the kernel's find_kt never looks at the empty cell above the lid, so every fixed layer whose upper face lies above the arrival height of the top layer's LOWER face, ze[NLEV] - s[NLEV], is set to zero and its mass leaves the column. It is tested as TOP_LOSS != 0, so no other value silently turns the loss off. 0 (default) keeps the remap conservative. Bind it at the import edge."
+  }
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "../stencils/sedimentation_jh2010_step_fall_distance.esm"
+  },
+  {
+   "ref": "../stencils/sedimentation_jh2010_step_mass_below.esm"
+  }
+ ],
+ "operators": {
+  "sedimentation_jh2010_step_flux_D_lev": {
+   "params": [
+    "q",
+    "W"
+   ],
+   "priority": 20,
+   "match": {
+    "op": "partial",
+    "args": [
+     {
+      "op": "*",
+      "args": [
+       "W",
+       "q"
+      ]
+     }
+    ],
+    "wrt": "lev"
+   },
+   "where": {
+    "q": {
+     "shape": [
+      "lev"
+     ]
+    },
+    "W": {
+     "shape": [
+      "lev"
+     ]
+    }
+   },
+   "body": {
+    "op": "faq",
+    "args": [
+     "q",
+     "W"
+    ],
+    "output_idx": [
+     "k"
+    ],
+    "ranges": {
+     "k": [
+      1,
+      "NLEV"
+     ]
+    },
+    "expr": {
+     "op": "/",
+     "args": [
+      {
+       "op": "-",
+       "args": [
+        {
+         "op": "index",
+         "args": [
+          "q",
+          "k"
+         ]
+        },
+        {
+         "op": "ifelse",
+         "args": [
+          {
+           "op": "and",
+           "args": [
+            {
+             "op": "!=",
+             "args": [
+              "TOP_LOSS",
+              0
+             ]
+            },
+            {
+             "op": ">",
+             "args": [
+              {
+               "op": "index",
+               "args": [
+                "ze",
+                {
+                 "op": "+",
+                 "args": [
+                  "k",
+                  1
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "-",
+               "args": [
+                {
+                 "op": "index",
+                 "args": [
+                  "ze",
+                  "NLEV"
+                 ]
+                },
+                {
+                 "op": "index",
+                 "args": [
+                  {
+                   "op": "apply_operator",
+                   "args": [],
+                   "name": "sedimentation_jh2010_step_fall_distance",
+                   "bindings": {
+                    "W": "W",
+                    "dt": "dt_sed"
+                   }
+                  },
+                  "NLEV"
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          0,
+          {
+           "op": "/",
+           "args": [
+            {
+             "op": "-",
+             "args": [
+              {
+               "op": "apply_operator",
+               "args": [],
+               "name": "sedimentation_jh2010_step_mass_below",
+               "bindings": {
+                "q": "q",
+                "W": "W",
+                "dt": "dt_sed",
+                "z": {
+                 "op": "index",
+                 "args": [
+                  "ze",
+                  {
+                   "op": "+",
+                   "args": [
+                    "k",
+                    1
+                   ]
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "op": "apply_operator",
+               "args": [],
+               "name": "sedimentation_jh2010_step_mass_below",
+               "bindings": {
+                "q": "q",
+                "W": "W",
+                "dt": "dt_sed",
+                "z": {
+                 "op": "index",
+                 "args": [
+                  "ze",
+                  "k"
+                 ]
+                }
+               }
+              }
+             ]
+            },
+            {
+             "op": "index",
+             "args": [
+              "dz",
+              "k"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "dt_sed"
+     ]
+    }
+   }
+  }
+ }
+}

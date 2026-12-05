@@ -1,0 +1,189 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "sedimentation_jh2010_step_flux_D_lev_ast_fixture",
+    "description": "AST-expansion conformance fixture for grids/column_nonuniform_1d/rules/sedimentation_jh2010_step_flux_D_lev, one finite step of the Juang & Hong (2010) semi-Lagrangian fallout used by WRF WSM6. The limit rule's fixture (NLEV = 8 bound at the import edge, dq/dt = -D(W*q, wrt: lev), the stretched ze of mesh/mms_column.esm) importing the finite-step rule ALONGSIDE the limit rule sedimentation_jh2010_flux_D_lev, with TOP_LOSS = 1 bound at the import edge and the fallout step dt_sed a consumer parameter: the compound matches both rules and the higher priority (20) must win, lowering to one faq over lev of (q[k] - q_new[k])/dt_sed with q_new the remap of the arrival profile (sedimentation_jh2010_step_mass_below) and the B16 indicator folded to TOP_LOSS = 1. Surviving apply_operator nodes for the face-velocity, fall-distance, arrival and reconstruction templates are match-less leaves (esm-spec 9.6.4).",
+    "license": "MIT",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:column_nonuniform_1d",
+      "rule:sedimentation_jh2010_step_flux_D_lev"
+    ]
+  },
+  "models": {
+    "SedimentationJh2010StepFluxDLevAst": {
+      "operator_imports": [
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/sedimentation_jh2010_flux_D_lev.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/sedimentation_jh2010_step_flux_D_lev.esm",
+          "bindings": {
+            "NLEV": 8,
+            "TOP_LOSS": 1
+          }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/mesh/mms_column.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        }
+      ],
+      "variables": {
+        "q": {
+          "type": "unknown",
+          "units": "kg/m^3",
+          "shape": [
+            "lev"
+          ],
+          "description": "Falling density over the lev index set."
+        },
+        "W": {
+          "type": "unknown",
+          "units": "m/s",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer-centred downward velocity -(1 + zc)."
+        },
+        "ze": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev_nodes"
+          ],
+          "description": "Interface coordinates of the quadratic-stretch test column, ze[kn] = 0.6 ((kn-1)/NLEV) + 0.4 ((kn-1)/NLEV)^2 for kn = 1..NLEV+1, taken from the grid's shared fixture library mesh/mms_column.esm (template mms_column_ze) with NLEV bound to 8 at the import edge: the single geometry input of the grid's edge-array contract."
+        },
+        "zc": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer centres, grid-derived by applying column_cell_center to ze."
+        },
+        "dz": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer thicknesses, grid-derived by applying column_cell_thickness to ze."
+        },
+        "dt_sed": {
+          "type": "parameter",
+          "units": "s",
+          "default": 12.0,
+          "description": "The fallout step, the free name the finite-step rules resolve in the consumer (WSM6's dtcld)."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "q"
+            ]
+          },
+          "rhs": 0.0
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "q"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "-",
+            "args": [
+              {
+                "op": "partial",
+                "args": [
+                  {
+                    "op": "*",
+                    "args": [
+                      "W",
+                      "q"
+                    ]
+                  }
+                ],
+                "wrt": "lev"
+              }
+            ]
+          }
+        },
+        {
+          "lhs": "W",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "lev"
+              }
+            },
+            "expr": {
+              "op": "-",
+              "args": [
+                {
+                  "op": "+",
+                  "args": [
+                    1.0,
+                    {
+                      "op": "index",
+                      "args": [
+                        "zc",
+                        "i"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "ze",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "mms_column_ze",
+            "bindings": {}
+          }
+        },
+        {
+          "lhs": "zc",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_center",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        },
+        {
+          "lhs": "dz",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_thickness",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
