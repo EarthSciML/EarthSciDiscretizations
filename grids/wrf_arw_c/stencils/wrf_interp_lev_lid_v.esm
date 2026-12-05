@@ -1,0 +1,317 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "wrf_interp_lev_lid_v",
+    "description": "WRF-ARW interpolation of a layer field at the v points [x, y_stag, lev] to the interfaces with the thickness weights and WRF's closures at BOTH ends: wrf_interp_lev_lid(f) gives, on interface k of lev_nodes, fnm[k] f[k] + fnp[k] f[k-1] for k = 2..NLEV (wrf_interface_interp, grid.esm), the ground extrapolation wrf_ground_extrap, cf1 f[1] + cf2 f[2] + cf3 f[3], at k = 1, and the lid extrapolation wrf_lid_extrap, cfn f[NLEV] + cfn1 f[NLEV-1], at k = NLEV+1. This is the 'hatavg' of WRF's diff_opt 2 (module_diffusion_em.F cal_deform_and_div, the vertical half of the chain rule d/dx|z = d/dx|eta - z_x d/dz: hatavg(k) = 0.5*(fnm(k)*(hat(i,k)+hat(i+1,k)) + fnp(k)*(hat(i,k-1)+hat(i+1,k-1))), cf1-cf3 at kts and cft1*hat(kte-1) + cft2*hat(kte-2) at kte with cft2 = -0.5 dnw(kte-1)/dn(kte-1) = cfn1 and cft1 = 1 - cft2 = cfn) and of its scalar twin horizontal_diffusion_s (the same closures, the lid one written var(kte-1) + (var(kte-1) - var(kte-2))*0.5*dnw(kte-1)/dn(kte-1)); the horizontal average WRF folds in is wrf_avg_x / wrf_avg_y of this field, equal up to the order of the floating-point operations. It differs from wrf_interp_lev only at the lid (0 there) and from wrf_mid_lev only in the interior weights (1/2 there). fnm, fnp, cf1-cf3, cfn and cfn1 are the consumer's free names. Shape ['x', 'y_stag', 'lev_nodes']. One of the overloads of wrf_interp_lev_lid, scoped by the exact shape of its operand.",
+    "license": "MIT",
+    "tags": [
+      "esd:stencil",
+      "family:wrf_arw",
+      "grid:wrf_arw_c",
+      "op:interpolation",
+      "order:2",
+      "bc:wall",
+      "axes:x,y_stag,lev_nodes",
+      "stencil_width:3"
+    ],
+    "references": [
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Section 4.2.3 (1.5-order TKE closure) and section 4.2.2 (the stress-tensor form of the diffusion on the terrain-following coordinate).",
+        "doi": "10.5065/1dfh-6p97"
+      }
+    ]
+  },
+  "operator_imports": [
+    {
+      "ref": "../grid.esm"
+    }
+  ],
+  "operators": {
+    "wrf_interp_lev_lid_v": {
+      "params": [
+        "f"
+      ],
+      "where": {
+        "f": {
+          "shape": [
+            "x",
+            "y_stag",
+            "lev"
+          ]
+        }
+      },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [
+            [
+              1,
+              "NX"
+            ],
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NY",
+                  1
+                ]
+              }
+            ],
+            [
+              2,
+              "NLEV"
+            ]
+          ],
+          [
+            [
+              1,
+              "NX"
+            ],
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NY",
+                  1
+                ]
+              }
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              "NX"
+            ],
+            [
+              1,
+              {
+                "op": "+",
+                "args": [
+                  "NY",
+                  1
+                ]
+              }
+            ],
+            [
+              {
+                "op": "+",
+                "args": [
+                  "NLEV",
+                  1
+                ]
+              },
+              {
+                "op": "+",
+                "args": [
+                  "NLEV",
+                  1
+                ]
+              }
+            ]
+          ]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": [
+                2,
+                "NLEV"
+              ]
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_interface_interp",
+              "bindings": {
+                "f_k": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    "k"
+                  ]
+                },
+                "f_km1": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    {
+                      "op": "-",
+                      "args": [
+                        "k",
+                        1
+                      ]
+                    }
+                  ]
+                },
+                "w_k": {
+                  "op": "index",
+                  "args": [
+                    "fnm",
+                    "k"
+                  ]
+                },
+                "w_km1": {
+                  "op": "index",
+                  "args": [
+                    "fnp",
+                    "k"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": [
+                1,
+                1
+              ]
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_ground_extrap",
+              "bindings": {
+                "f_1": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    1
+                  ]
+                },
+                "f_2": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    2
+                  ]
+                },
+                "f_3": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    3
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [
+              "f"
+            ],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y_stag"
+              },
+              "k": [
+                {
+                  "op": "+",
+                  "args": [
+                    "NLEV",
+                    1
+                  ]
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    "NLEV",
+                    1
+                  ]
+                }
+              ]
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_lid_extrap",
+              "bindings": {
+                "f_n": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    "NLEV"
+                  ]
+                },
+                "f_nm1": {
+                  "op": "index",
+                  "args": [
+                    "f",
+                    "i",
+                    "j",
+                    {
+                      "op": "-",
+                      "args": [
+                        "NLEV",
+                        1
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "defines": "wrf_interp_lev_lid"
+    }
+  }
+}
