@@ -1,0 +1,93 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "subgrid_parent_integral",
+  "description": "The child->parent subgrid integral of grids/subgrid: lowers integral(f, var: child, lower: child_lo, upper: child_hi) -- the integral over the children of each parent, the two ground bound names spelling 'the whole child span of the parent' -- to the per-parent membership-filtered sum F(g) = sum_{c : parent_of_child[c] = g} f[c], the flat filter-faq form of the CLM subgridAveMod accumulators (c2g_1d, subgridAveMod.F90:761-818: the garr(g) += carr(c)*scale*wtgcell(c) loop over the columns with g = col%gridcell(c); the same loop shape is p2c_1d :180-241 with c = patch%column(p), patch%wtcol, and l2g_1d :900-965 with l = lun%gridcell(l), lun%wtgcell). The measure dW and the CLM scale factors are carried IN the integrand factor (the consumer's [child]-shaped weight and scale observeds, e.g. the c2g weighted flux f*urbanf_scale*wtgcell of the EqESM clm_runoff component), so the TWO scale-type options of subgridAveMod are both this one lowering: the UNITY integral (scale_c2l = 1, set_c2l_scale subgridAveMod.F90:122-124, and the p2c 'unity' :191-196) is the rule as written on an unweighted integrand, and the AREA-weighted integral (the wtgcell measure every accumulator carries, subgridAveMod.F90:799-800/210-214) is the same rule applied to the weighted integrand and -- for the mean, exported = sum_c(scale*wtgcell*flux_c)/sum_c(wtgcell) at :799-810 -- normalized by the rule applied to the weight; that mean is factored as the companion template subgrid_parent_area_weighted_mean of ./subgrid_parent_area_weighted_mean.esm. The integrand must be a bare [child]-shaped reference (esm-spec 9.6.3; where {f: {shape: [child]}}), so a compound integrand binds to a declared [child] observed first. ONE rule serves every level of the CLM nesting via import-edge renaming (esm-spec 9.7.7): rename {child: col, parent: grc} for c2g, {child: pft, parent: col} for p2c, {child: lun, parent: grc} for l2g -- the rename walks the match's `var`, the where shape constraint and the body's from ranges together -- and rebind the two free-name ground bounds and the membership free name `parent_of_child` onto the consumer's names (col_lo/col_hi and col_grc in the EqESM c2g usage). The bound names carry no numeric weight (esm-spec 4.2 leaves the bounds measure-free). A parent with no children reduces over the empty set (the semiring additive identity), matching the CLM spval/zero-weight exclusion of subgridAveMod.F90:794/856.",
+  "license": "MIT",
+  "tags": [
+   "esd:rule",
+   "family:aggregation",
+   "grid:subgrid",
+   "op:integral",
+   "order:1",
+   "stencil_width:1",
+   "bc:none",
+   "axes:parent",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "CESM CTSM components/clm/src/main/subgridAveMod.F90: c2g_1d :761-818 (the accumulator garr(g) += carr(c)*scale_c2l(c)*scale_l2g(l)*col%wtgcell(c), sumwt(g) += col%wtgcell(c), and the normalization garr(g) = garr(g)/sumwt(g) :799-810); p2c_1d :180-241 (patch%wtcol measure); set_c2l_scale :104-165 (the c2l scale types 'unity' :122-124, 'urbanf' :126-160); build_scale_l2g :998-1030 (the l2g scale types)."
+   },
+   {
+    "citation": "EqESM stage 2: stage2/clm_runoff.esm of github.com/earthsciml/EqESM -- the c2g area-weighted mean of the land->river runoff exports, previously lowered by the local rule clm_c2g_column_integral of stage2/clm_runoff_discretization.esm; this rule is the ESD home of that lowering."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  }
+ ],
+ "operators": {
+  "subgrid_parent_integral": {
+   "params": [
+    "f"
+   ],
+   "match": {
+    "op": "integral",
+    "args": [
+     "f"
+    ],
+    "var": "child",
+    "lower": "child_lo",
+    "upper": "child_hi"
+   },
+   "where": {
+    "f": {
+     "shape": [
+      "child"
+     ]
+    }
+   },
+   "body": {
+    "op": "faq",
+    "args": [
+     "f",
+     "parent_of_child"
+    ],
+    "output_idx": [
+     "i"
+    ],
+    "ranges": {
+     "i": {
+      "from": "parent"
+     },
+     "j": {
+      "from": "child"
+     }
+    },
+    "filter": {
+     "op": "==",
+     "args": [
+      {
+       "op": "index",
+       "args": [
+        "parent_of_child",
+        "j"
+       ]
+      },
+      "i"
+     ]
+    },
+    "expr": {
+     "op": "index",
+     "args": [
+      "f",
+      "j"
+     ]
+    }
+   }
+  }
+ }
+}
