@@ -1,0 +1,239 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "varcoeff_face_laplacian_lev_flux_bc_capr",
+  "description": "Conservative finite-volume variable-coefficient vertical diffusion d/dz(K du/dz) on column_nonuniform_1d with the coefficient K on the INTERFACES and PRESCRIBED diffusive fluxes at the two domain faces, identical to rules/varcoeff_face_laplacian_lev_flux_bc EXCEPT that the TOP layer's divergence is integrated over the capr-weighted trapezoid of the CLM Crank-Nicolson top row instead of the plain layer thickness dz[NLEV]: L u[NLEV] = (kdudz_top - G[NLEV]) / M with M = 0.5*(ze[NLEV+1] - zc[NLEV] + capr*(ze[NLEV+1] - zc[NLEV-1])), the measure weight `fact` of ComputeHeatDiffFluxAndFactor (SoilTemperatureMod.F90:1895, capr = 0.34 from clm_varcon). CLM's SetMatrix_Snow top row (:2617-2710) accumulates the diffusive flux on the top layer against the measure dtime/cv * dz[NLEV] / M, not dtime/cv, so the divergence that balances cv dT/dt at the top layer is the flux difference divided by M, and a consumer that multiplies the lowered divergence by its per-layer dz reproduces the CLM row exactly; the dz[NLEV] in the numerator is the dumped layer thickness, which need not equal the grid spacing ze[NLEV+1]-ze[NLEV] (bugs.md #34 in the EqESM project). With capr = 0 the top-row measure is the half-cell trapezoid 0.5*(ze[NLEV+1]-zc[NLEV]) -- the plain flux_bc rule is NOT recovered exactly (that rule divides by dz[NLEV], the layer thickness), so the two rules are distinct lowerings, one per top-row measure. Every other row is the plain stencil of varcoeff_face_laplacian_lev_flux_bc: interior [2, NLEV-1] (G[k+1]-G[k])/dz[k], bottom row (G[2]-kdudz_bot)/dz[1], with the ONE interface flux G[n] = K[n] (u[n]-u[n-1])/(zc[n]-zc[n-1]) of stencils/interface_flux_K_lev. The consumer writes the compound D( {op:*, args:[K, D(u, wrt: lev)]}, wrt: lev ) -- coefficient on the LEFT of the product (matching is structural and non-commutative) -- and the rule fires on the whole compound at priority 11 (esm-spec 9.6.3 outermost-first compound precedence), ONE above the plain flux_bc rule (10), so a consumer that imports both rules deterministically gets the capr-weighted top-row measure. Match-scoped with where {u: {shape: [lev]}, K: {shape: [lev_nodes]}} (esm-spec 9.6.1). Free-name contract (resolved in the consuming model, esm-spec 9.6.8): the prescribed fluxes `kdudz_bot` / `kdudz_top` (positive in the +lev, upward, direction, as in the plain rule), the grid geometry `ze` (the interface array) and `zc` (the cell-center field of grids/column_nonuniform_1d/grid.esm), and the top-row weight `capr` (a consumer constant: 0.34 in CLM). Minimum extent NLEV = 2 (the interior region folds to the empty [2, 1]; at NLEV = 1 the load is rejected with makearray_region_inverted, as in the frame).",
+  "license": "MIT",
+  "tags": [
+   "esd:rule",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "op:varcoeff_laplacian",
+   "axes:lev",
+   "order:2",
+   "stencil_width:3",
+   "bc:prescribed_flux",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "CLM5.0/CTSM SoilTemperatureMod.F90: SetMatrix_Snow (top row, :2617-2710), ComputeHeatDiffFluxAndFactor (the capr-weighted measure `fact`, :1895); clm_varcon capr = 0.34.",
+    "url": "https://github.com/ESCOMP/CTSM"
+   },
+   {
+    "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids and conservative flux forms)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../stencils/varcoeff_face_laplacian_lev_interior.esm"
+  },
+  {
+   "ref": "../stencils/interface_flux_K_lev.esm"
+  }
+ ],
+ "operators": {
+  "varcoeff_face_laplacian_lev_flux_bc_capr": {
+   "params": [
+    "u",
+    "K"
+   ],
+   "priority": 11,
+   "match": {
+    "op": "partial",
+    "args": [
+     {
+      "op": "*",
+      "args": [
+       "K",
+       {
+        "op": "partial",
+        "args": [
+         "u"
+        ],
+        "wrt": "lev"
+       }
+      ]
+     }
+    ],
+    "wrt": "lev"
+   },
+   "where": {
+    "u": {
+     "shape": [
+      "lev"
+     ]
+    },
+    "K": {
+     "shape": [
+      "lev_nodes"
+     ]
+    }
+   },
+   "body": {
+    "op": "makearray",
+    "args": [],
+    "regions": [
+     [
+      [
+       2,
+       {
+        "op": "-",
+        "args": [
+         "NLEV",
+         1
+        ]
+       }
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ]
+     ],
+     [
+      [
+       "NLEV",
+       "NLEV"
+      ]
+     ]
+    ],
+    "values": [
+     {
+      "op": "apply_operator",
+      "args": [],
+      "name": "varcoeff_face_laplacian_lev_interior",
+      "bindings": {
+       "u": "u",
+       "K": "K"
+      }
+     },
+     {
+      "op": "/",
+      "args": [
+       {
+        "op": "-",
+        "args": [
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "interface_flux_K_lev",
+          "bindings": {
+           "u": "u",
+           "K": "K",
+           "n": 2
+          }
+         },
+         "kdudz_bot"
+        ]
+       },
+       {
+        "op": "index",
+        "args": [
+         "dz",
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "op": "/",
+      "args": [
+       {
+        "op": "-",
+        "args": [
+         "kdudz_top",
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "interface_flux_K_lev",
+          "bindings": {
+           "u": "u",
+           "K": "K",
+           "n": "NLEV"
+          }
+         }
+        ]
+       },
+       {
+        "op": "*",
+        "args": [
+         0.5,
+         {
+          "op": "+",
+          "args": [
+           {
+            "op": "-",
+            "args": [
+             {
+              "op": "index",
+              "args": [
+               "ze",
+               {
+                "op": "+",
+                "args": [
+                 "NLEV",
+                 1
+                ]
+               }
+              ]
+             },
+             {
+              "op": "index",
+              "args": [
+               "zc",
+               "NLEV"
+              ]
+             }
+            ]
+           },
+           {
+            "op": "*",
+            "args": [
+             "capr",
+             {
+              "op": "-",
+              "args": [
+               {
+                "op": "index",
+                "args": [
+                 "ze",
+                 {
+                  "op": "+",
+                  "args": [
+                   "NLEV",
+                   1
+                  ]
+                 }
+                ]
+               },
+               {
+                "op": "index",
+                "args": [
+                 "zc",
+                 {
+                  "op": "-",
+                  "args": [
+                   "NLEV",
+                   1
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

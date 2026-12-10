@@ -1,0 +1,78 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "integral_lev_whole_carried",
+    "description": "Whole-column integral of a field that carries a leading non-vertical axis: lowers integral(f, var: lev, lower: z_sfc, upper: z_top) with f a [carrier, lev] field to the per-carrier column total G[c] = sum_{j} f[c,j] dz[j] (shape [carrier]) -- the composite midpoint sum of rules/integral_lev_whole carried along the leading axis. The parent rule (and every integral rule on this grid) is match-scoped to a BARE lev-shaped integrand (esm-spec 9.6.3), so a multi-axis integrand needs this carried form. THE BODY IS THE FLAT FILTER-FAQ REDUCTION, NOT THE PARENT'S MAKERRAY-OVER-STENCILS LAYOUT: lifting the [lev]-shaped total stencil per carrier would nest an aggregate inside this rule's faq body, which the native compiler refuses (compiler_refused_rule); the flat per-carrier reduction is the same composite midpoint sum with the carrier axis carried, O(NLEV) per carrier. The scan is exactly the Fortran whole-column sums it lowers: the CLM snow melt-branch wsum = sum over the snow layers of the layer water (SnowHydrologyMod.F90:2012) and the CISM DIVA sigma-column integral omega = sum_k 0.5*(omega_k(k)+omega_k(k+1)) dsigma(k) (glissade_velo_higher.F90:5655-5661) -- any whole-column integral of a field bundle. Free-name contract (resolved in the consuming model, esm-spec 9.6.8): the layer measure `dz` and the two domain-face bound free names `z_sfc` / `z_top` -- the same names the parent rule reads -- REBINDABLE at the import edge (e.g. {dz: h} to integrate against another monotone layer measure); the bounds carry no numeric weight in the lowering (esm-spec 4.2). The carrier axis is declared HERE (NCARRIER metaparameter, carrier index set) and renamed at the import edge (esm-spec 9.7.7) -- {carrier: column} for the CLM snow-column bundle -- with the parent grid's NLEV bound alongside. Whole layers only, so every layer is integrated exactly by the midpoint rule, as in the parent rule.",
+    "license": "MIT",
+    "tags": [
+      "esd:rule",
+      "family:finite_volume",
+      "grid:column_nonuniform_1d",
+      "op:integral",
+      "order:2",
+      "stencil_width:1",
+      "bc:none",
+      "spec:9.6.8",
+      "axes:lev"
+    ],
+    "references": [
+      {
+        "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids)."
+      },
+      {
+        "citation": "Davis, P. J. and Rabinowitz, P. (1984). Methods of Numerical Integration, 2nd ed. Academic Press. Section 2.1 (the midpoint rule and its error)."
+      }
+    ]
+  },
+  "metaparameters": {
+    "NCARRIER": {
+      "type": "integer",
+      "default": 1,
+      "description": "Number of members of the leading carrier axis (columns of a column bundle, bands of an opacity bundle, species of a tracer bundle)."
+    }
+  },
+  "index_sets": {
+    "carrier": {
+      "kind": "interval",
+      "size": "NCARRIER"
+    }
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" }
+  ],
+  "operators": {
+    "integral_lev_whole_carried": {
+      "params": ["f"],
+      "priority": 10,
+      "match": {
+        "op": "integral",
+        "args": ["f"],
+        "var": "lev",
+        "lower": "z_sfc",
+        "upper": "z_top"
+      },
+      "where": {
+        "f": {
+          "shape": ["carrier", "lev"]
+        }
+      },
+      "body": {
+        "op": "faq",
+        "output_idx": ["c"],
+        "reduce": "+",
+        "args": ["f"],
+        "ranges": {
+          "c": { "from": "carrier" },
+          "j": { "from": "lev" }
+        },
+        "expr": {
+          "op": "*",
+          "args": [
+            { "op": "index", "args": ["f", "c", "j"] },
+            { "op": "index", "args": ["dz", "j"] }
+          ]
+        }
+      }
+    }
+  }
+}
