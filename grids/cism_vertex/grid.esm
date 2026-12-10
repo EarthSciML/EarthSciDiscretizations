@@ -1,0 +1,101 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "cism_vertex",
+  "description": "The 2-D VERTEX grid of a depth-integrated ice-sheet (CISM-style) momentum balance: the vertices of a structured quadrilateral mesh with a cell-centered variable coefficient and a sigma COLUMN attached at each vertex. Index set i (NX vertices along x) and j (NY vertices along y) span the vertex points; the NE-corner convention of CISM's glissade_velo_higher.F90: cell (i,j) has its north-east corner at vertex (i,j), so the face of vertex (i,j) in the +x direction passes between the cell centers (i+1,j) and (i+1,j+1), and the east/west/north/south face coefficients of every rule on this grid are the two-point means of the cell-centered coefficient over exactly those two cells. The sigma column rides on the vertices: lev (NLAYERS layers) and lev_nodes (NLAYERS+1 interfaces, interface 1 the surface, NLAYERS+1 the bed) follow the column_nonuniform_1d orientation, so the column integral rules of grids/column_nonuniform_1d apply per vertex with the layer measure rebound to the dimensionless sigma layer widths (dsigma[l] = sigma[l+1] - sigma[l], summing to 1); a physical column integral carries the thickness factor inside the integrand, not in the measure. The column GEOMETRY templates are not re-implemented here: this grid imports grids/column_nonuniform_1d/grid.esm at an esm-spec 9.7.7 edge (NLEV closed by the symbolic binding NLEV = NLAYERS, so the imported lev/lev_nodes axes are deep-equal to the ones declared here and dedupe), and `column_cell_center` / `column_cell_thickness` are one-line applications of the imported templates of the same names (renamed col_center / col_thickness at the edge to free the export names). A consumer holding the sigma interface array derives the dimensionless layer midpoints and widths by applying these two templates with the param binding {ze: sigma} - the CISM sig_mid and dsigma of glissade_velo_higher.F90:5634-5636. Free-name contract (resolved in the consuming model): the vertex spacing free names dx and dy (the horizontal cell size, uniform on this grid) and, for the column integral rules, the layer measure `dz` and the surface/top bound free names z_sfc / z_top. Metaparameters are closed at the import edge (esm-spec 9.7.6): NX/NY/NLAYERS with the defaults of the CISM gris20 reference patch (9x9 vertices, 10 sigma layers).",
+  "license": "MIT",
+  "tags": [
+   "esd:grid",
+   "family:finite_volume",
+   "grid:cism_vertex",
+   "axes:i,j,lev"
+  ]
+ },
+ "metaparameters": {
+  "NX": {
+   "type": "integer",
+   "default": 9,
+   "description": "Number of vertices along x of the 2-D vertex grid."
+  },
+  "NY": {
+   "type": "integer",
+   "default": 9,
+   "description": "Number of vertices along y of the 2-D vertex grid."
+  },
+  "NLAYERS": {
+   "type": "integer",
+   "default": 10,
+   "description": "Number of sigma layers of the column attached at each vertex; the interface axis lev_nodes has NLAYERS+1 members (interface 1 the surface, NLAYERS+1 the bed)."
+  }
+ },
+ "index_sets": {
+  "i": {
+   "kind": "interval",
+   "size": "NX"
+  },
+  "j": {
+   "kind": "interval",
+   "size": "NY"
+  },
+  "lev": {
+   "kind": "interval",
+   "size": "NLAYERS"
+  },
+  "lev_nodes": {
+   "kind": "interval",
+   "size": {
+    "op": "+",
+    "args": [
+     "NLAYERS",
+     1
+    ]
+   }
+  }
+ },
+ "operator_imports": [
+  {
+   "ref": "../column_nonuniform_1d/grid.esm",
+   "only": [
+    "column_cell_center",
+    "column_cell_thickness"
+   ],
+   "bindings": {
+    "NLEV": "NLAYERS"
+   },
+   "rename": {
+    "column_cell_center": "col_center",
+    "column_cell_thickness": "col_thickness"
+   }
+  }
+ ],
+ "operators": {
+  "column_cell_center": {
+   "params": [
+    "ze"
+   ],
+   "description": "Sigma layer midpoints from the sigma interface array: sig_mid[l] = (ze[l] + ze[l+1]) / 2 over the lev axis, gathering the NLAYERS+1-node interface array ze (shape [lev_nodes]) - the CISM depth = 0.5d0*(sigma(k)+sigma(k+1)) of glissade_velo_higher.F90:5634, the (s - z)/H factor of the Goldberg (2011) DIVA single integral evaluated at the layer center. One application of the column_nonuniform_1d template of the same name (imported above under the rename col_center), so the layer midpoints have exactly one definition in the library.",
+   "body": {
+    "op": "apply_operator",
+    "args": [],
+    "name": "col_center",
+    "bindings": {
+     "ze": "ze"
+    }
+   }
+  },
+  "column_cell_thickness": {
+   "params": [
+    "ze"
+   ],
+   "description": "Sigma layer widths from the sigma interface array: dsigma[l] = ze[l+1] - ze[l] over the lev axis (the dimensionless layer measure of the imported integral rules, summing to 1) - the Fortran dsigma = sigma(k+1) - sigma(k) of glissade_velo_higher.F90:5636, 5658. One application of the column_nonuniform_1d template of the same name (imported above under the rename col_thickness).",
+   "body": {
+    "op": "apply_operator",
+    "args": [],
+    "name": "col_thickness",
+    "bindings": {
+     "ze": "ze"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,303 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "cism_vertex_Dx_Dx",
+  "description": "Staggered x-x second derivative with a cell-centered variable coefficient at the vertices: lowers D(k*D(psi,x),x) to the conservative face-flux difference (k_E*(psi(i+1,j) - psi(i,j)) - k_W*(psi(i,j) - psi(i-1,j)))/dx^2, with the east-face coefficient k_E = (k(i+1,j) + k(i+1,j+1))/2 and the west-face coefficient k_W = (k(i,j) + k(i,j+1))/2 - the two cell centers the face of vertex (i,j) passes between. The DIVA x-momentum term D(4*etaH*D(u,x),x) applies it with psi = u and k = 4*etaH. Interior vertices only (i,j in 2..NX-2, 2..NY-2, matching the guard `i <= NX-2 and j <= NY-2` in the rule body): the stencil needs the neighbor vertices and the east/west face cells, so it is not evaluated on the patch boundary. ESD PR candidate: no staggered variable-coefficient rule of this form exists in EarthSciDiscretizations.",
+  "license": "MIT",
+  "tags": [
+   "esd:rule",
+   "family:finite_volume",
+   "grid:cism_vertex",
+   "op:derivative",
+   "axes:i,j",
+   "order:2",
+   "stencil_width:1",
+   "bc:none",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_velo_higher.F90 compute_element_matrix (F90:8171-8181) and the assembly loop (F90:5336-5407)."
+   },
+   {
+    "citation": "Goldberg, D. N. (2011). A variationally derived, depth-integrated approximation for a full-Stokes ice sheet model. Journal of Glaciology, 57(204), 717-728. Eq. 37 (the depth-integrated momentum balance) and eq. 40-41 (the effective basal friction)."
+   },
+   {
+    "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids and conservative flux forms)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  }
+ ],
+ "operators": {
+  "cism_vertex_Dx_Dx": {
+   "description": "Staggered x-x second derivative with a cell-centered variable coefficient at the vertices: lowers D(k*D(psi,x),x) to the conservative face-flux difference (k_E*(psi(i+1,j) - psi(i,j)) - k_W*(psi(i,j) - psi(i-1,j)))/dx^2, with the east-face coefficient k_E = (k(i+1,j) + k(i+1,j+1))/2 and the west-face coefficient k_W = (k(i,j) + k(i,j+1))/2 - the two cell centers the face of vertex (i,j) passes between. The DIVA x-momentum term D(4*etaH*D(u,x),x) applies it with psi = u and k = 4*etaH. Interior vertices only (i,j in 2..NX-2, 2..NY-2, matching the guard `i <= NX-2 and j <= NY-2` in the rule body): the stencil needs the neighbor vertices and the east/west face cells, so it is not evaluated on the patch boundary. This is the x-x member of the four-term staggered variable-coefficient second-derivative family of this grid (with cism_vertex_Dy_Dy, cism_vertex_Dx_Dy, cism_vertex_Dy_Dx); the DIVA momentum balance of the CISM model applies all four.",
+   "params": [
+    "psi",
+    "k"
+   ],
+   "priority": 10,
+   "match": {
+    "op": "partial",
+    "args": [
+     {
+      "op": "*",
+      "args": [
+       "k",
+       {
+        "op": "partial",
+        "args": [
+         "psi"
+        ],
+        "wrt": "x"
+       }
+      ]
+     }
+    ],
+    "wrt": "x"
+   },
+   "where": {
+    "psi": {
+     "shape": [
+      "i",
+      "j"
+     ]
+    }
+   },
+   "body": {
+    "op": "faq",
+    "output_idx": [
+     "i",
+     "j"
+    ],
+    "args": [
+     "psi",
+     "k"
+    ],
+    "ranges": {
+     "i": [
+      1,
+      "NX"
+     ],
+     "j": [
+      1,
+      "NY"
+     ]
+    },
+    "expr": {
+     "op": "ifelse",
+     "args": [
+      {
+       "op": "and",
+       "args": [
+        {
+         "op": ">=",
+         "args": [
+          "i",
+          2
+         ]
+        },
+        {
+         "op": "<=",
+         "args": [
+          "i",
+          {
+           "op": "-",
+           "args": [
+            "NX",
+            2
+           ]
+          }
+         ]
+        },
+        {
+         "op": ">=",
+         "args": [
+          "j",
+          2
+         ]
+        },
+        {
+         "op": "<=",
+         "args": [
+          "j",
+          {
+           "op": "-",
+           "args": [
+            "NY",
+            2
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "op": "/",
+       "args": [
+        {
+         "op": "-",
+         "args": [
+          {
+           "op": "*",
+           "args": [
+            {
+             "op": "*",
+             "args": [
+              0.5,
+              {
+               "op": "+",
+               "args": [
+                {
+                 "op": "index",
+                 "args": [
+                  "k",
+                  {
+                   "op": "+",
+                   "args": [
+                    "i",
+                    1
+                   ]
+                  },
+                  "j"
+                 ]
+                },
+                {
+                 "op": "index",
+                 "args": [
+                  "k",
+                  {
+                   "op": "+",
+                   "args": [
+                    "i",
+                    1
+                   ]
+                  },
+                  {
+                   "op": "+",
+                   "args": [
+                    "j",
+                    1
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "op": "-",
+             "args": [
+              {
+               "op": "index",
+               "args": [
+                "psi",
+                {
+                 "op": "+",
+                 "args": [
+                  "i",
+                  1
+                 ]
+                },
+                "j"
+               ]
+              },
+              {
+               "op": "index",
+               "args": [
+                "psi",
+                "i",
+                "j"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "*",
+           "args": [
+            {
+             "op": "*",
+             "args": [
+              0.5,
+              {
+               "op": "+",
+               "args": [
+                {
+                 "op": "index",
+                 "args": [
+                  "k",
+                  "i",
+                  "j"
+                 ]
+                },
+                {
+                 "op": "index",
+                 "args": [
+                  "k",
+                  "i",
+                  {
+                   "op": "+",
+                   "args": [
+                    "j",
+                    1
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "op": "-",
+             "args": [
+              {
+               "op": "index",
+               "args": [
+                "psi",
+                "i",
+                "j"
+               ]
+              },
+              {
+               "op": "index",
+               "args": [
+                "psi",
+                {
+                 "op": "-",
+                 "args": [
+                  "i",
+                  1
+                 ]
+                },
+                "j"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "*",
+         "args": [
+          "dx",
+          "dx"
+         ]
+        }
+       ]
+      },
+      0.0
+     ]
+    }
+   }
+  }
+ }
+}
