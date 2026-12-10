@@ -1,0 +1,451 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "mom6_cgrid_tracer_flux_x",
+  "description": "The zonal tracer face-flux lowering rule of the mom6_cgrid: matches the user rewrite target mom6_cgrid_tracer_flux_x(T, uhh_E, hprev, mask) (the east-face tracer flux of every cell) and emits the [i,j,k] makearray of the MOM6 tracer zonal flux law (advect_x, MOM_tracer_advect.F90:633-664): ft_x(i,j,k) = uhh_E(i,j,k) * (the PPM parabola integral of the UPWIND cell's H3 tracer edges), with uhh_E the east-face MASS flux already limited by the continuity substep [m3 over the advect_tracer step] and hprev the pass-entry cell volume [m3]. WHY THIS RULE IS NOT THE SIBLING mom6_cgrid_flux_x: the continuity rule reconstructs the THICKNESS with the PPM_limit_pos positive-definite limiter and forms CFL = u*dt*IdxT from the FACE VELOCITY; the tracer law reconstructs the TRACER with the Huynh H3 scheme (MOM_tracer_advect.F90:589-618: the neighbour-bounded third-order edge estimates, the PCM replacement at local extrema and masked cells, the CW84 curvature fix) and forms CFL = |uhh|/hprev of the upwind cell from the ALREADY-LIMITED MASS FLUX, and the face integral is the same parabola integral of mom6_ppm_face_integral bound with (dy, dt, I_dx) = (1, 1, 1/hprev(upwind)) and the upwind cell's (aR, aL, Tc) as (h_face, h_back, h_0) \u2014 the template's built-in curvature (h_face + h_back - 2*h_0) is then exactly -a6/3 of the Fortran's a6 = 6*Tc - 3*(aR + aL). The sign of the mass flux selects the upwind cell, and the two branches apply the one per-cell reconstruction to two one-cell-shifted stencils: uhh_E > 0 upwinds the cell itself, mom6_ppm_tracer_upwind_flux_pos bound to the stencil i-1..i+1 with hprev(i) (F90:637-644: CFL = uhh/hprev(i), flux = uhh*(aR(i) + CFL*(0.5*(aL(i) - aR(i)) + curv_3(i)*(CFL - 1.5)))); uhh_E < 0 upwinds the east neighbour, mom6_ppm_tracer_upwind_flux_neg bound to the stencil i..i+2 with hprev(i+1) (F90:645-652: CFL = -uhh/hprev(i+1), flux = uhh*(aL(i+1) + CFL*(0.5*(aR(i+1) - aL(i+1)) + curv_3(i+1)*(CFL - 1.5)))); uhh_E == 0 gives the zero flux. The reconstruction (raw H3 edges mom6_ppm_h3_raw_edge, the final PCM/CW84 edges mom6_ppm_h3_edge_left/right with the face mask product mask2dCu(I_up)*mask2dCu(I_up-1) = m_m1*m_0*m_p1 of the upwind cell's three-cell stencil, and the parabola integral) lives in the stencil laws, so the meridional rule mom6_cgrid_tracer_flux_y applies the same two templates along j. LAND/BOUNDARY CLOSURE: the stencil index expressions CLAMP at the domain edges (max(1, i-1) low; min(N_I, i+1), min(N_I, i+2) high), and the clamp reproduces MOM6's masked-cell closure: a clamped tracer equals the boundary cell's own value, so the upwind cell's stencil degenerates to (Tm, Tc, Tp) = (Tc, Tc, Tp) or (Tm, Tc, Tc), whose vanishing second-difference product fires the PCM piecewise-constant branch exactly as a masked or halo cell does in the Fortran (the mask product's zero and the extremum test are the same <= 0 condition). The faces next to the walls (i = 1, i = N_I-1) are therefore real MOM6 faces. The west/east domain walls themselves are the explicit zero-flux wall region i = N_I (there is no east wall face beyond the domain).",
+  "license": "MIT",
+  "tags": [
+   "esd:rule",
+   "family:mom6_cgrid",
+   "grid:mom6_cgrid",
+   "op:advection",
+   "order:3",
+   "bc:wall",
+   "axes:i,j,k",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "Colella, P., & Woodward, P. R. (1984). The Piecewise Parabolic Method (PPM) for gas-dynamical simulations. Journal of Computational Physics, 54(1), 174-201.",
+    "doi": "10.1016/0021-9991(84)90143-8"
+   },
+   {
+    "citation": "Huynh, H. T. (1995). Schemes and constraints for advection. In Proceedings of the 15th International Conference on Numerical Methods in Fluid Dynamics (Lecture Notes in Physics, vol 453), pp. 498-503."
+   },
+   {
+    "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+    "doi": "10.1029/2019MS001726"
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "../stencils/mom6_ppm_tracer_upwind_flux_pos.esm"
+  },
+  {
+   "ref": "../stencils/mom6_ppm_tracer_upwind_flux_neg.esm"
+  }
+ ],
+ "operators": {
+  "mom6_cgrid_tracer_flux_x": {
+   "params": [
+    "T",
+    "uhh_E",
+    "hprev",
+    "mask"
+   ],
+   "priority": 10,
+   "match": {
+    "op": "mom6_cgrid_tracer_flux_x",
+    "args": [
+     "T",
+     "uhh_E",
+     "hprev",
+     "mask"
+    ]
+   },
+   "where": {
+    "T": {
+     "shape": [
+      "i",
+      "j",
+      "k"
+     ]
+    },
+    "uhh_E": {
+     "shape": [
+      "i",
+      "j",
+      "k"
+     ]
+    },
+    "hprev": {
+     "shape": [
+      "i",
+      "j",
+      "k"
+     ]
+    },
+    "mask": {
+     "shape": [
+      "i",
+      "j"
+     ]
+    }
+   },
+   "body": {
+    "op": "makearray",
+    "args": [],
+    "regions": [
+     [
+      [
+       1,
+       {
+        "op": "-",
+        "args": [
+         "N_I",
+         1
+        ]
+       }
+      ],
+      [
+       1,
+       "N_J"
+      ],
+      [
+       1,
+       "N_K"
+      ]
+     ],
+     [
+      [
+       "N_I",
+       "N_I"
+      ],
+      [
+       1,
+       "N_J"
+      ],
+      [
+       1,
+       "N_K"
+      ]
+     ]
+    ],
+    "values": [
+     {
+      "op": "faq",
+      "output_idx": [
+       "i",
+       "j",
+       "k"
+      ],
+      "args": [
+       "T",
+       "uhh_E",
+       "hprev",
+       "mask"
+      ],
+      "ranges": {
+       "i": [
+        1,
+        {
+         "op": "-",
+         "args": [
+          "N_I",
+          1
+         ]
+        }
+       ],
+       "j": [
+        1,
+        "N_J"
+       ],
+       "k": [
+        1,
+        "N_K"
+       ]
+      },
+      "expr": {
+       "op": "ifelse",
+       "args": [
+        {
+         "op": ">",
+         "args": [
+          {
+           "op": "index",
+           "args": [
+            "uhh_E",
+            "i",
+            "j",
+            "k"
+           ]
+          },
+          0.0
+         ]
+        },
+        {
+         "op": "apply_operator",
+         "args": [],
+         "name": "mom6_ppm_tracer_upwind_flux_pos",
+         "bindings": {
+          "u": {
+           "op": "index",
+           "args": [
+            "uhh_E",
+            "i",
+            "j",
+            "k"
+           ]
+          },
+          "hprev": {
+           "op": "index",
+           "args": [
+            "hprev",
+            "i",
+            "j",
+            "k"
+           ]
+          },
+          "T_m1": {
+           "op": "index",
+           "args": [
+            "T",
+            {
+             "op": "max",
+             "args": [
+              1,
+              {
+               "op": "-",
+               "args": [
+                "i",
+                1
+               ]
+              }
+             ]
+            },
+            "j",
+            "k"
+           ]
+          },
+          "T_0": {
+           "op": "index",
+           "args": [
+            "T",
+            "i",
+            "j",
+            "k"
+           ]
+          },
+          "T_p1": {
+           "op": "index",
+           "args": [
+            "T",
+            {
+             "op": "min",
+             "args": [
+              "N_I",
+              {
+               "op": "+",
+               "args": [
+                "i",
+                1
+               ]
+              }
+             ]
+            },
+            "j",
+            "k"
+           ]
+          },
+          "m_m1": {
+           "op": "index",
+           "args": [
+            "mask",
+            {
+             "op": "max",
+             "args": [
+              1,
+              {
+               "op": "-",
+               "args": [
+                "i",
+                1
+               ]
+              }
+             ]
+            },
+            "j"
+           ]
+          },
+          "m_0": {
+           "op": "index",
+           "args": [
+            "mask",
+            "i",
+            "j"
+           ]
+          },
+          "m_p1": {
+           "op": "index",
+           "args": [
+            "mask",
+            {
+             "op": "min",
+             "args": [
+              "N_I",
+              {
+               "op": "+",
+               "args": [
+                "i",
+                1
+               ]
+              }
+             ]
+            },
+            "j"
+           ]
+          }
+         }
+        },
+        {
+         "op": "ifelse",
+         "args": [
+          {
+           "op": "<",
+           "args": [
+            {
+             "op": "index",
+             "args": [
+              "uhh_E",
+              "i",
+              "j",
+              "k"
+             ]
+            },
+            0.0
+           ]
+          },
+          {
+           "op": "apply_operator",
+           "args": [],
+           "name": "mom6_ppm_tracer_upwind_flux_neg",
+           "bindings": {
+            "u": {
+             "op": "index",
+             "args": [
+              "uhh_E",
+              "i",
+              "j",
+              "k"
+             ]
+            },
+            "hprev": {
+             "op": "index",
+             "args": [
+              "hprev",
+              {
+               "op": "+",
+               "args": [
+                "i",
+                1
+               ]
+              },
+              "j",
+              "k"
+             ]
+            },
+            "T_m1": {
+             "op": "index",
+             "args": [
+              "T",
+              "i",
+              "j",
+              "k"
+             ]
+            },
+            "T_0": {
+             "op": "index",
+             "args": [
+              "T",
+              {
+               "op": "+",
+               "args": [
+                "i",
+                1
+               ]
+              },
+              "j",
+              "k"
+             ]
+            },
+            "T_p1": {
+             "op": "index",
+             "args": [
+              "T",
+              {
+               "op": "min",
+               "args": [
+                "N_I",
+                {
+                 "op": "+",
+                 "args": [
+                  "i",
+                  2
+                 ]
+                }
+               ]
+              },
+              "j",
+              "k"
+             ]
+            },
+            "m_m1": {
+             "op": "index",
+             "args": [
+              "mask",
+              "i",
+              "j"
+             ]
+            },
+            "m_0": {
+             "op": "index",
+             "args": [
+              "mask",
+              {
+               "op": "+",
+               "args": [
+                "i",
+                1
+               ]
+              },
+              "j"
+             ]
+            },
+            "m_p1": {
+             "op": "index",
+             "args": [
+              "mask",
+              {
+               "op": "min",
+               "args": [
+                "N_I",
+                {
+                 "op": "+",
+                 "args": [
+                  "i",
+                  2
+                 ]
+                }
+               ]
+              },
+              "j"
+             ]
+            }
+           }
+          },
+          0.0
+         ]
+        }
+       ]
+      }
+     },
+     0.0
+    ]
+   }
+  }
+ }
+}

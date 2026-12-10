@@ -1,0 +1,156 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "mom6_ppm_tracer_upwind_flux_pos",
+  "description": "The MOM6 PPM tracer flux through a face whose UPWIND cell is given by its 3-cell tracer stencil, for u > 0: the upwind cell lies on the minus side of the face (the cell itself for the east/north face of a cell), its RIGHT (east/north) H3 edge is the face edge and its LEFT edge the back edge (advect_x, MOM_tracer_advect.F90:637-644: flux = uhh*(aR(i) + CFL*(0.5*(aL(i) - aR(i)) + curv_3(i)*(CFL - 1.5)))). The law is mom6_ppm_face_integral of the upwind cell (CFL = |u|*(1/hprev), hprev the upwind cell's pass-entry volume, the mass-flux CFL of the already-limited continuity transports uhh) with both edges the final H3 edges mom6_ppm_h3_edge_right/left of the cell: the neighbour-bounded Huynh third-order raw edges mom6_ppm_h3_raw_edge with the PCM replacement at local extrema and masked cells (the face mask product mskr = m_m1*m_0*m_p1 formed here from the stencil's three cell masks, the telescoped mask2dCu/Cv(I_up)*mask2dCu/Cv(I_up-1) of the Fortran) and the CW84 curvature fix. The sibling mom6_ppm_tracer_upwind_flux_neg is the same law with the face/back edge roles swapped; the rules bind this one to the upwind cell's stencil, so the u > 0 and u < 0 branches of every tracer flux rule are one reconstruction applied to two one-cell-shifted stencils. The stencil params T_m1..T_p1 / m_m1..m_p1 are positional relative to the upwind cell along the flux axis; hprev is the upwind cell's volume; pure scalar algebra, [m3 conc per step].",
+  "license": "MIT",
+  "tags": [
+   "esd:stencil",
+   "family:mom6_cgrid",
+   "grid:mom6_cgrid",
+   "op:advection"
+  ],
+  "references": [
+   {
+    "citation": "Colella, P., & Woodward, P. R. (1984). The Piecewise Parabolic Method (PPM) for gas-dynamical simulations. Journal of Computational Physics, 54(1), 174-201.",
+    "doi": "10.1016/0021-9991(84)90143-8"
+   },
+   {
+    "citation": "Huynh, H. T. (1995). Schemes and constraints for advection. In Proceedings of the 15th International Conference on Numerical Methods in Fluid Dynamics (Lecture Notes in Physics, vol 453), pp. 498-503."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "./mom6_ppm_h3_raw_edge.esm"
+  },
+  {
+   "ref": "./mom6_ppm_h3_edge_left.esm"
+  },
+  {
+   "ref": "./mom6_ppm_h3_edge_right.esm"
+  },
+  {
+   "ref": "./mom6_ppm_face_integral.esm"
+  }
+ ],
+ "operators": {
+  "mom6_ppm_tracer_upwind_flux_pos": {
+   "params": [
+    "u",
+    "hprev",
+    "T_m1",
+    "T_0",
+    "T_p1",
+    "m_m1",
+    "m_0",
+    "m_p1"
+   ],
+   "description": "The PPM:H3 tracer flux through a face from its upwind cell's 3-cell stencil, u > 0 (MOM_tracer_advect.F90:637-644)",
+   "body": {
+    "op": "apply_operator",
+    "args": [],
+    "name": "mom6_ppm_face_integral",
+    "bindings": {
+     "u": "u",
+     "dt": 1.0,
+     "dy": 1.0,
+     "I_dx": {
+      "op": "/",
+      "args": [
+       1.0,
+       "hprev"
+      ]
+     },
+     "h_face": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "mom6_ppm_h3_edge_right",
+      "bindings": {
+       "Tp": "T_p1",
+       "Tc": "T_0",
+       "Tm": "T_m1",
+       "mskr": {
+        "op": "*",
+        "args": [
+         "m_m1",
+         {
+          "op": "*",
+          "args": [
+           "m_0",
+           "m_p1"
+          ]
+         }
+        ]
+       },
+       "aL_raw": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_ppm_h3_raw_edge",
+        "bindings": {
+         "T_opposite": "T_p1",
+         "T_center": "T_0",
+         "T_same": "T_m1"
+        }
+       },
+       "aR_raw": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_ppm_h3_raw_edge",
+        "bindings": {
+         "T_opposite": "T_m1",
+         "T_center": "T_0",
+         "T_same": "T_p1"
+        }
+       }
+      }
+     },
+     "h_back": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "mom6_ppm_h3_edge_left",
+      "bindings": {
+       "Tp": "T_p1",
+       "Tc": "T_0",
+       "Tm": "T_m1",
+       "mskr": {
+        "op": "*",
+        "args": [
+         "m_m1",
+         {
+          "op": "*",
+          "args": [
+           "m_0",
+           "m_p1"
+          ]
+         }
+        ]
+       },
+       "aL_raw": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_ppm_h3_raw_edge",
+        "bindings": {
+         "T_opposite": "T_p1",
+         "T_center": "T_0",
+         "T_same": "T_m1"
+        }
+       },
+       "aR_raw": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_ppm_h3_raw_edge",
+        "bindings": {
+         "T_opposite": "T_m1",
+         "T_center": "T_0",
+         "T_same": "T_p1"
+        }
+       }
+      }
+     },
+     "h_0": "T_0"
+    }
+   }
+  }
+ }
+}
