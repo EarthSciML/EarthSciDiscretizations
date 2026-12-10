@@ -1,0 +1,164 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "mom6_ale_remap_cell",
+  "description": "The per-(i, j) PPM overlap integrand of the MOM6 ALE conservative remap (remapping_core_h, MOM_remapping.F90:238-330): the contribution of source cell j to target cell i, xa(i,j) * avg, where xa = max(0, min(z0j, U) - max(z0j1, L)) is the depth of the overlap of the source cell [z0j1, z0j] with the target cell [L, U] and avg is the average of the PPM reconstruction of u over that overlap (average_value_ppoly, MOM_remapping.F90:1400-1503). The 1/h1 factor of remap_sub_to_tgt_grid_om4 (MOM_remapping.F90:1112-1172) is deliberately NOT here: the consumer multiplies the faq reduction over j by 1/h1 outside the integral so the equation reads as the math. The reconstruction average is integrated as the PPM parabola u(f) = u0 + (aR - aL)(f - 1/2) + 6(u0 - (aL + aR)/2)(f - f^2) in the normalized fraction f of the source cell: with A = (z0j - min(z0j, U))/h0j the fraction at the overlap's upper edge, B = (z0j - max(z0j1, L))/h0j the fraction at its lower edge and fract = (A + B)/2 the midpoint, the overlap is integrated in two halves (fract < 1/2: the cell-top half ending at the midpoint; else the bottom half), which keeps each integrand a quadratic in a positive fraction. xa/A/B/fract are computed once in the binding of mom6_ale_remap_cell and shared by the two branches of mom6_ale_remap_cell_avg. Free-name contract: none (all data arrives through params).",
+  "license": "MIT",
+  "tags": [
+   "esd:stencil",
+   "family:mom6_cgrid",
+   "grid:mom6_cgrid",
+   "op:integral",
+   "order:3",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+    "doi": "10.1029/2019MS001726"
+   }
+  ]
+ },
+ "operators": {
+  "mom6_ale_remap_cell": {
+   "params": [
+    "z0j",
+    "z0j1",
+    "h0j",
+    "u0j",
+    "aLj",
+    "aRj",
+    "L",
+    "U"
+   ],
+   "description": "The source-cell-j contribution to target cell i: xa * (PPM average of u over the overlap), with xa the overlap depth and the PPM average delegated to mom6_ale_remap_cell_avg over the shared overlap fractions.",
+   "body": {
+    "op": "apply_operator",
+    "args": [],
+    "name": "mom6_ale_remap_cell_avg",
+    "bindings": {
+     "xa": {
+      "op": "max",
+      "args": [
+       0.0,
+       {
+        "op": "-",
+        "args": [
+         {
+          "op": "min",
+          "args": [
+           "z0j",
+           "U"
+          ]
+         },
+         {
+          "op": "max",
+          "args": [
+           "z0j1",
+           "L"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "A": {
+      "op": "/",
+      "args": [
+       {
+        "op": "-",
+        "args": [
+         "z0j",
+         {
+          "op": "min",
+          "args": [
+           "z0j",
+           "U"
+          ]
+         }
+        ]
+       },
+       "h0j"
+      ]
+     },
+     "B": {
+      "op": "/",
+      "args": [
+       {
+        "op": "-",
+        "args": [
+         "z0j",
+         {
+          "op": "max",
+          "args": [
+           "z0j1",
+           "L"
+          ]
+         }
+        ]
+       },
+       "h0j"
+      ]
+     },
+     "fract": {
+      "op": "*",
+      "args": [
+       0.5,
+       {
+        "op": "+",
+        "args": [
+         {
+          "op": "/",
+          "args": [
+           {
+            "op": "-",
+            "args": [
+             "z0j",
+             {
+              "op": "min",
+              "args": [
+               "z0j",
+               "U"
+              ]
+             }
+            ]
+           },
+           "h0j"
+          ]
+         },
+         {
+          "op": "/",
+          "args": [
+           {
+            "op": "-",
+            "args": [
+             "z0j",
+             {
+              "op": "max",
+              "args": [
+               "z0j1",
+               "L"
+              ]
+             }
+            ]
+           },
+           "h0j"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "u0j": "u0j",
+     "aLj": "aLj",
+     "aRj": "aRj"
+    }
+   }
+  }
+ },
+ "operator_imports": [
+  {
+   "ref": "./mom6_ale_remap_cell_avg.esm"
+  }
+ ]
+}
