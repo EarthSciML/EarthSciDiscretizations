@@ -38,6 +38,11 @@
       "type": "integer",
       "default": 4,
       "description": "Vertices per cell polygon ring (default: quadrilateral cells)."
+    },
+    "NFIELD": {
+      "type": "integer",
+      "default": 1,
+      "description": "Number of mapped fields of a field-bundle application (conservative_overlap_apply_fields): the leading axis of F_src/F_tgt. Default 1 = the single-field case."
     }
   },
   "index_sets": {
@@ -60,6 +65,10 @@
     "overlap_xyz": {
       "kind": "interval",
       "size": 3
+    },
+    "field_cells": {
+      "kind": "interval",
+      "size": "NFIELD"
     }
   },
   "operator_imports": [
@@ -717,6 +726,86 @@
                   "op": "index",
                   "args": [
                     "F_src",
+                    "i"
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "index",
+              "args": [
+                "A_j",
+                "j"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "conservative_overlap_apply_fields": {
+      "params": [
+        "A_ij",
+        "A_j",
+        "F_src",
+        "atol"
+      ],
+      "description": "FIELD-BUNDLE weighted-sum apply: the same law as conservative_overlap_apply applied to a bundle of fields sharing one weight matrix, F_tgt[f,j] = sum_i A_ij[i,j]*F_src[f,i] / A_j[j] over the same filtered surviving set (the packed-field map of a mediator routehandle, which applies one ESMF routehandle to a packed list of fields). The field axis f rides the faq's own ranges (output_idx [f,j]) instead of an extra binding, so the application stays a single aggregate. Bind A_j to the materialized result of conservative_overlap_A_j, exactly as in conservative_overlap_apply.",
+      "body": {
+        "op": "faq",
+        "semiring": "sum_product",
+        "output_idx": [
+          "f",
+          "j"
+        ],
+        "ranges": {
+          "i": {
+            "from": "src_cells"
+          },
+          "j": {
+            "from": "tgt_cells"
+          },
+          "f": {
+            "from": "field_cells"
+          }
+        },
+        "filter": {
+          "op": ">",
+          "args": [
+            {
+              "op": "index",
+              "args": [
+                "A_ij",
+                "i",
+                "j"
+              ]
+            },
+            "atol"
+          ]
+        },
+        "args": [
+          "A_ij",
+          "A_j",
+          "F_src"
+        ],
+        "expr": {
+          "op": "/",
+          "args": [
+            {
+              "op": "*",
+              "args": [
+                {
+                  "op": "index",
+                  "args": [
+                    "A_ij",
+                    "i",
+                    "j"
+                  ]
+                },
+                {
+                  "op": "index",
+                  "args": [
+                    "F_src",
+                    "f",
                     "i"
                   ]
                 }
