@@ -1,0 +1,391 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "coupling_window_integral",
+  "description": "Numeric driver for the coupling-window accumulator rule of grids/coupling_window (rules/coupling_window_integral.esm): the whole-window time integral of a [comp, src_cells, step] field bundle, lowered to the per-(component, source-cell) measure-weighted sum F[c,i] = sum_k f[c,i,k] * dt over the steps of the window -- the fldbun_accum accumulation of the CESM CMEPS mediator (med_phases_prep_rof_mod.F90:261), whose window mean divides by T = N_STEP*dt in a consumer equation, not in the rule. The exemplar is hand-derivable in exact IEEE arithmetic: N_COMP = 2 components, NSRC = 3 source cells, N_STEP = 4 steps, the binary-exact interval dt = 1/2 and the integer-valued bundle f[c,i,k] = 10*(c-1) + 10*(i-1) + k, so F = [5, 25, 45; 205, 225, 245] -- every expected value a dyadic fraction, asserted at rel 1e-12. Two models exercise the two import-edge idioms of the EqESM consumer (stage2/m9_clm_mosart.esm): the plain edge, whose free names dt / t_lo / t_hi resolve to the model's own parameters, and the esm-spec 9.7.7 REBIND edge {dt: dt_lnd}, which points the measure at a consumer-named variable (the 1800 s land export interval of the CESM lnd->rof window).",
+  "license": "MIT",
+  "tags": [
+   "esd:problem",
+   "grid:coupling_window",
+   "equation:integral"
+  ],
+  "references": [
+   {
+    "citation": "CESM CMEPS med_phases_prep_rof_mod.F90: fldbun_accum :261 (the per-step accumulation) and the window average :332-340 of the lnd->rof coupling window."
+   },
+   {
+    "citation": "Davis, P. J. and Rabinowitz, P. (1984). Methods of Numerical Integration, 2nd ed. Academic Press. Section 2.1 (the midpoint rule and its error)."
+   }
+  ]
+ },
+ "metaparameters": {
+  "N_COMP": {
+   "type": "integer",
+   "default": 2,
+   "description": "Number of field components of the exemplar bundle, [-]"
+  },
+  "NSRC": {
+   "type": "integer",
+   "default": 3,
+   "description": "Number of source cells of the exemplar window, [-]"
+  },
+  "N_STEP": {
+   "type": "integer",
+   "default": 4,
+   "description": "Number of export steps of the exemplar window (window length N_STEP*dt), [-]"
+  }
+ },
+ "index_sets": {
+  "comp": {
+   "kind": "interval",
+   "size": "N_COMP"
+  },
+  "src_cells": {
+   "kind": "interval",
+   "size": "NSRC"
+  },
+  "step": {
+   "kind": "interval",
+   "size": "N_STEP"
+  }
+ },
+ "models": {
+  "WindowSum": {
+   "operator_imports": [
+    {
+     "ref": "../grids/coupling_window/rules/coupling_window_integral.esm",
+     "bindings": {
+      "N_COMP": "N_COMP",
+      "NSRC": "NSRC",
+      "N_STEP": "N_STEP"
+     }
+    }
+   ],
+   "variables": {
+    "f": {
+     "type": "parameter",
+     "units": "1",
+     "shape": [
+      "comp",
+      "src_cells",
+      "step"
+     ],
+     "description": "The export bundle f[c,i,k] = 10*(c-1) + 10*(i-1) + k, integer-valued, [-]",
+     "default": [
+      [
+       [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+       ],
+       [
+        11.0,
+        12.0,
+        13.0,
+        14.0
+       ],
+       [
+        21.0,
+        22.0,
+        23.0,
+        24.0
+       ]
+      ],
+      [
+       [
+        101.0,
+        102.0,
+        103.0,
+        104.0
+       ],
+       [
+        111.0,
+        112.0,
+        113.0,
+        114.0
+       ],
+       [
+        121.0,
+        122.0,
+        123.0,
+        124.0
+       ]
+      ]
+     ]
+    },
+    "dt": {
+     "type": "parameter",
+     "units": "s",
+     "description": "The step interval of the window, the integral's measure (binary-exact 1/2), [s]",
+     "default": 0.5
+    },
+    "t_lo": {
+     "type": "parameter",
+     "units": "s",
+     "description": "Lower window bound free name (measure-free, esm-spec 4.2), [s]",
+     "default": 0.0
+    },
+    "t_hi": {
+     "type": "parameter",
+     "units": "s",
+     "description": "Upper window bound free name (measure-free), [s]",
+     "default": 0.0
+    },
+    "F": {
+     "type": "unknown",
+     "units": "s",
+     "shape": [
+      "comp",
+      "src_cells"
+     ],
+     "description": "The lowered window accumulator F[c,i] = sum_k f[c,i,k] * dt (units of the measure-weighted sum, here f dimensionless x dt)."
+    }
+   },
+   "equations": [
+    {
+     "lhs": "F",
+     "rhs": {
+      "op": "integral",
+      "args": [
+       "f"
+      ],
+      "var": "step",
+      "lower": "t_lo",
+      "upper": "t_hi"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "window_sum",
+     "description": "Instant gate for the whole-window integral with the measure bound as the model's own free name dt: component 1 F = [10, 50, 90]/2 = [5, 25, 45] and component 2 F = [410, 450, 490]/2 = [205, 225, 245]; dyadic, exact in IEEE double arithmetic.",
+     "time_span": {
+      "start": 0.0,
+      "end": 0.0
+     },
+     "tolerance": {
+      "rel": 1e-12
+     },
+     "assertions": [
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 5.0,
+       "coords": {
+        "comp": 1,
+        "src_cells": 1
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 25.0,
+       "coords": {
+        "comp": 1,
+        "src_cells": 2
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 45.0,
+       "coords": {
+        "comp": 1,
+        "src_cells": 3
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 205.0,
+       "coords": {
+        "comp": 2,
+        "src_cells": 1
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 225.0,
+       "coords": {
+        "comp": 2,
+        "src_cells": 2
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 245.0,
+       "coords": {
+        "comp": 2,
+        "src_cells": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "WindowSumRebind": {
+   "operator_imports": [
+    {
+     "ref": "../grids/coupling_window/rules/coupling_window_integral.esm",
+     "bindings": {
+      "N_COMP": "N_COMP",
+      "NSRC": "NSRC",
+      "N_STEP": "N_STEP"
+     },
+     "rebind": {
+      "dt": "dt_lnd"
+     }
+    }
+   ],
+   "variables": {
+    "f": {
+     "type": "parameter",
+     "units": "1",
+     "shape": [
+      "comp",
+      "src_cells",
+      "step"
+     ],
+     "description": "The export bundle f[c,i,k] = 10*(c-1) + 10*(i-1) + k, integer-valued, [-]",
+     "default": [
+      [
+       [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+       ],
+       [
+        11.0,
+        12.0,
+        13.0,
+        14.0
+       ],
+       [
+        21.0,
+        22.0,
+        23.0,
+        24.0
+       ]
+      ],
+      [
+       [
+        101.0,
+        102.0,
+        103.0,
+        104.0
+       ],
+       [
+        111.0,
+        112.0,
+        113.0,
+        114.0
+       ],
+       [
+        121.0,
+        122.0,
+        123.0,
+        124.0
+       ]
+      ]
+     ]
+    },
+    "dt_lnd": {
+     "type": "parameter",
+     "units": "s",
+     "description": "The land export interval of the window, rebound onto the rule's free name dt at the import edge (esm-spec 9.7.7), [s]",
+     "default": 0.5
+    },
+    "t_lo": {
+     "type": "parameter",
+     "units": "s",
+     "description": "Lower window bound free name (measure-free), [s]",
+     "default": 0.0
+    },
+    "t_hi": {
+     "type": "parameter",
+     "units": "s",
+     "description": "Upper window bound free name (measure-free), [s]",
+     "default": 0.0
+    },
+    "F": {
+     "type": "unknown",
+     "units": "s",
+     "shape": [
+      "comp",
+      "src_cells"
+     ],
+     "description": "The lowered window accumulator F[c,i] = sum_k f[c,i,k] * dt_lnd, identical to the plain-edge model."
+    }
+   },
+   "equations": [
+    {
+     "lhs": "F",
+     "rhs": {
+      "op": "integral",
+      "args": [
+       "f"
+      ],
+      "var": "step",
+      "lower": "t_lo",
+      "upper": "t_hi"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "window_sum_rebound",
+     "description": "Instant gate for the rebind edge {dt: dt_lnd}: the same bundle and the same binary-exact interval named dt_lnd must give the same dyadic sums [5, 25, 45; 205, 225, 245] as the plain-edge model.",
+     "time_span": {
+      "start": 0.0,
+      "end": 0.0
+     },
+     "tolerance": {
+      "rel": 1e-12
+     },
+     "assertions": [
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 5.0,
+       "coords": {
+        "comp": 1,
+        "src_cells": 1
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 45.0,
+       "coords": {
+        "comp": 1,
+        "src_cells": 3
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 225.0,
+       "coords": {
+        "comp": 2,
+        "src_cells": 2
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 245.0,
+       "coords": {
+        "comp": 2,
+        "src_cells": 3
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
