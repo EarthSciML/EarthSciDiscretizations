@@ -197,16 +197,8 @@ class Library:
             base = REPO / d
             self.files.extend(documents(base, recursive=True))
         # Mesh-data files (grids/*/mesh/) are fixture data, not lintable library
-        # entries; they are schema-validated only. The exclusion is scoped to a
-        # mesh SUBDIRECTORY of a grid: the segment before the `mesh` part is a
-        # grid directory, so a grid whose own directory is named `mesh`
-        # (grids/mesh/grid.esm, the CMEPS mediator budget grid) is a library
-        # entry like any other.
-        self.entries = [
-            p for p in self.files
-            if "mesh" not in p.parts
-            or p.parts[p.parts.index("mesh") - 1] == "grids"
-        ]
+        # entries; they are schema-validated only.
+        self.entries = [p for p in self.files if "mesh" not in p.parts]
         self.docs: dict[Path, dict] = {}
         for p in self.files:
             self.docs[p] = load_document(p)
