@@ -1,8 +1,8 @@
 {
- "esm": "2.4.0",
+ "esm": "2.6.0",
  "metadata": {
   "name": "coupling_window_integral",
-  "description": "Numeric driver for the coupling-window accumulator rule of grids/coupling_window (rules/coupling_window_integral.esm): the whole-window time integral of a [comp, src_cells, step] field bundle, lowered to the per-(component, source-cell) measure-weighted sum F[c,i] = sum_k f[c,i,k] * dt over the steps of the window -- the fldbun_accum accumulation of the CESM CMEPS mediator (med_phases_prep_rof_mod.F90:261), whose window mean divides by T = N_STEP*dt in a consumer equation, not in the rule. The exemplar is hand-derivable in exact IEEE arithmetic: N_COMP = 2 components, NSRC = 3 source cells, N_STEP = 4 steps, the binary-exact interval dt = 1/2 and the integer-valued bundle f[c,i,k] = 10*(c-1) + 10*(i-1) + k, so F = [5, 25, 45; 205, 225, 245] -- every expected value a dyadic fraction, asserted at rel 1e-12. Two models exercise the two import-edge idioms of the EqESM consumer (stage2/m9_clm_mosart.esm): the plain edge, whose free names dt / t_lo / t_hi resolve to the model's own parameters, and the esm-spec 9.7.7 REBIND edge {dt: dt_lnd}, which points the measure at a consumer-named variable (the 1800 s land export interval of the CESM lnd->rof window).",
+  "description": "Numeric driver for the coupling-window accumulator rule of grids/coupling_window (rules/coupling_window_integral.esm): the whole-window time integral of a [comp, src_cells, step] field bundle, lowered to the per-(component, source-cell) measure-weighted sum F[c,i] = sum_k f[c,i,k] * dt over the steps of the window -- the fldbun_accum accumulation of the CESM CMEPS mediator (med_phases_prep_rof_mod.F90:261), whose window mean divides by T = N_STEP*dt in a consumer equation, not in the rule. The exemplar is hand-derivable in exact IEEE arithmetic: N_COMP = 2 components, NSRC = 3 source cells, N_STEP = 4 steps, the binary-exact interval dt = 1/2 and the integer-valued bundle f[c,i,k] = 100*(c-1) + 10*(i-1) + k (the grid's shared fixture template coupling_window_bundle, grids/coupling_window/mesh/window_bundle.esm), so F[c,i] = dt*(4*(100*(c-1) + 10*(i-1)) + 10) = [5, 25, 45; 205, 225, 245] -- every expected value a dyadic fraction, asserted at rel 1e-12. The plain-edge model also applies the grid's coupling_window_length template, T = N_STEP*dt = 2, the divisor of the consumer's window mean. Two models exercise the two import-edge idioms of the EqESM consumer (stage2/m9_clm_mosart.esm): the plain edge, whose free names dt / t_lo / t_hi resolve to the model's own parameters, and the esm-spec 9.7.7 REBIND edge {dt: dt_lnd}, which points the measure at a consumer-named variable (the 1800 s land export interval of the CESM lnd->rof window). The rule lowers to the FULL-window sum whatever t_lo / t_hi hold; partial windows are not supported.",
   "license": "MIT",
   "tags": [
    "esd:problem",
@@ -12,9 +12,6 @@
   "references": [
    {
     "citation": "CESM CMEPS med_phases_prep_rof_mod.F90: fldbun_accum :261 (the per-step accumulation) and the window average :332-340 of the lnd->rof coupling window."
-   },
-   {
-    "citation": "Davis, P. J. and Rabinowitz, P. (1984). Methods of Numerical Integration, 2nd ed. Academic Press. Section 2.1 (the midpoint rule and its error)."
    }
   ]
  },
@@ -59,60 +56,26 @@
       "NSRC": "NSRC",
       "N_STEP": "N_STEP"
      }
+    },
+    {
+     "ref": "../grids/coupling_window/mesh/window_bundle.esm",
+     "bindings": {
+      "N_COMP": "N_COMP",
+      "NSRC": "NSRC",
+      "N_STEP": "N_STEP"
+     }
     }
    ],
    "variables": {
     "f": {
-     "type": "parameter",
+     "type": "unknown",
      "units": "1",
      "shape": [
       "comp",
       "src_cells",
       "step"
      ],
-     "description": "The export bundle f[c,i,k] = 10*(c-1) + 10*(i-1) + k, integer-valued, [-]",
-     "default": [
-      [
-       [
-        1.0,
-        2.0,
-        3.0,
-        4.0
-       ],
-       [
-        11.0,
-        12.0,
-        13.0,
-        14.0
-       ],
-       [
-        21.0,
-        22.0,
-        23.0,
-        24.0
-       ]
-      ],
-      [
-       [
-        101.0,
-        102.0,
-        103.0,
-        104.0
-       ],
-       [
-        111.0,
-        112.0,
-        113.0,
-        114.0
-       ],
-       [
-        121.0,
-        122.0,
-        123.0,
-        124.0
-       ]
-      ]
-     ]
+     "description": "The export bundle f[c,i,k] = 100*(c-1) + 10*(i-1) + k, integer-valued: the grid's shared fixture template coupling_window_bundle (grids/coupling_window/mesh/window_bundle.esm), [-]"
     },
     "dt": {
      "type": "parameter",
@@ -123,13 +86,13 @@
     "t_lo": {
      "type": "parameter",
      "units": "s",
-     "description": "Lower window bound free name (measure-free, esm-spec 4.2), [s]",
+     "description": "Lower window bound name: a match token of the rule, never read by the lowering (the integral is always the full-window sum), [s]",
      "default": 0.0
     },
     "t_hi": {
      "type": "parameter",
      "units": "s",
-     "description": "Upper window bound free name (measure-free), [s]",
+     "description": "Upper window bound name: a match token of the rule, never read by the lowering (the integral is always the full-window sum), [s]",
      "default": 0.0
     },
     "F": {
@@ -140,9 +103,23 @@
       "src_cells"
      ],
      "description": "The lowered window accumulator F[c,i] = sum_k f[c,i,k] * dt (units of the measure-weighted sum, here f dimensionless x dt)."
+    },
+    "T": {
+     "type": "unknown",
+     "units": "s",
+     "description": "The window length T = N_STEP*dt from the grid's coupling_window_length template, the divisor of the consumer's window mean F/T."
     }
    },
    "equations": [
+    {
+     "lhs": "f",
+     "rhs": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "coupling_window_bundle",
+      "bindings": {}
+     }
+    },
     {
      "lhs": "F",
      "rhs": {
@@ -154,12 +131,23 @@
       "lower": "t_lo",
       "upper": "t_hi"
      }
+    },
+    {
+     "lhs": "T",
+     "rhs": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "coupling_window_length",
+      "bindings": {
+       "dt": "dt"
+      }
+     }
     }
    ],
    "tests": [
     {
      "id": "window_sum",
-     "description": "Instant gate for the whole-window integral with the measure bound as the model's own free name dt: component 1 F = [10, 50, 90]/2 = [5, 25, 45] and component 2 F = [410, 450, 490]/2 = [205, 225, 245]; dyadic, exact in IEEE double arithmetic.",
+     "description": "Instant gate for the whole-window integral with the measure bound as the model's own free name dt: component 1 F = [10, 50, 90]/2 = [5, 25, 45] and component 2 F = [410, 450, 490]/2 = [205, 225, 245], and the window length T = 4*(1/2) = 2; dyadic, exact in IEEE double arithmetic.",
      "time_span": {
       "start": 0.0,
       "end": 0.0
@@ -221,6 +209,11 @@
         "comp": 2,
         "src_cells": 3
        }
+      },
+      {
+       "variable": "T",
+       "time": 0.0,
+       "expected": 2.0
       }
      ]
     }
@@ -238,60 +231,26 @@
      "rebind": {
       "dt": "dt_lnd"
      }
+    },
+    {
+     "ref": "../grids/coupling_window/mesh/window_bundle.esm",
+     "bindings": {
+      "N_COMP": "N_COMP",
+      "NSRC": "NSRC",
+      "N_STEP": "N_STEP"
+     }
     }
    ],
    "variables": {
     "f": {
-     "type": "parameter",
+     "type": "unknown",
      "units": "1",
      "shape": [
       "comp",
       "src_cells",
       "step"
      ],
-     "description": "The export bundle f[c,i,k] = 10*(c-1) + 10*(i-1) + k, integer-valued, [-]",
-     "default": [
-      [
-       [
-        1.0,
-        2.0,
-        3.0,
-        4.0
-       ],
-       [
-        11.0,
-        12.0,
-        13.0,
-        14.0
-       ],
-       [
-        21.0,
-        22.0,
-        23.0,
-        24.0
-       ]
-      ],
-      [
-       [
-        101.0,
-        102.0,
-        103.0,
-        104.0
-       ],
-       [
-        111.0,
-        112.0,
-        113.0,
-        114.0
-       ],
-       [
-        121.0,
-        122.0,
-        123.0,
-        124.0
-       ]
-      ]
-     ]
+     "description": "The export bundle f[c,i,k] = 100*(c-1) + 10*(i-1) + k, integer-valued: the grid's shared fixture template coupling_window_bundle, identical to the plain-edge model, [-]"
     },
     "dt_lnd": {
      "type": "parameter",
@@ -302,13 +261,13 @@
     "t_lo": {
      "type": "parameter",
      "units": "s",
-     "description": "Lower window bound free name (measure-free), [s]",
+     "description": "Lower window bound name: a match token of the rule, never read by the lowering, [s]",
      "default": 0.0
     },
     "t_hi": {
      "type": "parameter",
      "units": "s",
-     "description": "Upper window bound free name (measure-free), [s]",
+     "description": "Upper window bound name: a match token of the rule, never read by the lowering, [s]",
      "default": 0.0
     },
     "F": {
@@ -322,6 +281,15 @@
     }
    },
    "equations": [
+    {
+     "lhs": "f",
+     "rhs": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "coupling_window_bundle",
+      "bindings": {}
+     }
+    },
     {
      "lhs": "F",
      "rhs": {
