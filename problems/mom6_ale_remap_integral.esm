@@ -1,0 +1,114 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_ale_remap_integral",
+    "description": "Problem driver for the mom6_ale_remap_integral rule: two-layer MOM6 ALE conservative remaps of a PPM-reconstructed temperature profile onto a stretched target column, exercising the rule's lowering of integral(ppm_recon(T_old, T_edges), var: layer, lower: index(z1, i + 1), upper: index(z1, i)) to the per-cell overlap sum. Every source cell carries a PARABOLA: cell-mean T_old with edge pair (aL, aR) gives u(f) = aL + (aR - aL) f + a6 (f - f^2), a6 = 6 (T_old - (aL + aR)/2), f the fraction of the cell from its top; the shared source profile T_old = [1, 3] degC with (aL, aR) = (1, 2), (2, 4) has a6 = -3 in cell 1 (a genuine parabola) and a6 = 0 in cell 2. Three tests, each hand-derived by integrating these parabolas exactly over the overlaps (rational arithmetic) and dividing by the target thickness: (1) unit source thicknesses, z_old = [0, -1, -2] m, h_old = [1, 1] m, z1 = [0, -0.5, -2] m, h_new = [0.5, 1.5] m: the top half of source cell 1 averages 0.75 degC, so T_new(1) = 0.75, and target cell 2 gets the bottom half of cell 1 (average 1.25) plus all of cell 2 (average 3), T_new(2) = (0.5 * 1.25 + 1 * 3)/1.5 = 29/12 = 2.4166666666666665 degC; (2) NON-unit source thicknesses, z_old = [0, -2, -3] m, h_old = [2, 1] m, z1 = [0, -0.5, -3] m, h_new = [0.5, 2.5] m: target cell 1 is the top QUARTER of source cell 1 (fractions [0, 1/4], average 13/16), so T_new(1) = 0.8125, and target cell 2 gets the remaining fractions [1/4, 1] of cell 1 (average 17/16, integrated from the lower edge) plus all of cell 2, T_new(2) = (1.5 * 17/16 + 1 * 3)/2.5 = 147/80 = 1.8375 degC -- a fraction not normalized by h_old (or normalized by the wrong cell) fails here; (3) a VANISHED source layer, z_old = [0, 0, -2] m, h_old = [0, 2] m, T_old = [5, 1] degC, edges (5, 5), (1, 2), z1 = [0, -0.5, -2] m, h_new = [0.5, 1.5] m: the zero-thickness cell 1 overlaps nothing and contributes exactly 0 (the h0_eff > 0 guard of remap_src_to_sub_grid_om4, MOM_remapping.F90:908-918, mirrored in stencils/mom6_ale_remap_cell, keeps its normalized fractions finite), while cell 2 alone gives T_new(1) = 13/16 = 0.8125 and T_new(2) = 17/16 = 1.0625 degC. The 1/h_new factor sits outside the integral in the equation, as the rule contract requires.",
+    "license": "MIT",
+    "tags": ["esd:problem", "grid:mom6_cgrid", "rule:mom6_ale_remap_integral"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      }
+    ]
+  },
+  "index_sets": {
+    "layer": { "kind": "interval", "size": 2 },
+    "iface": { "kind": "interval", "size": 3 },
+    "side": { "kind": "interval", "size": 2 }
+  },
+  "models": {
+    "Mom6AleRemapIntegral": {
+      "operator_imports": [
+        { "ref": "../grids/mom6_cgrid/rules/mom6_ale_remap_integral.esm", "rebind": { "z0": "z_old", "h0": "h_old" } }
+      ],
+      "variables": {
+        "z_old": { "type": "parameter", "units": "m", "shape": ["iface"], "default": 0.0, "description": "Source column interfaces, top to bottom (set per test)." },
+        "z1": { "type": "parameter", "units": "m", "shape": ["iface"], "default": 0.0, "description": "Target column interfaces, top to bottom (set per test)." },
+        "h_old": { "type": "parameter", "units": "m", "shape": ["layer"], "default": 0.0, "description": "Source column thicknesses (set per test)." },
+        "h_new": { "type": "parameter", "units": "m", "shape": ["layer"], "default": 0.0, "description": "Target column thicknesses (set per test)." },
+        "T_old": { "type": "parameter", "units": "degC", "shape": ["layer"], "default": 0.0, "description": "Source cell-mean temperatures (set per test)." },
+        "T_edges": { "type": "parameter", "units": "degC", "shape": ["layer", "side"], "default": 0.0, "description": "PPM edge pairs (aL = top, aR = bottom) of each source cell (set per test)." },
+        "T_new": { "type": "unknown", "units": "degC", "shape": ["layer"], "default": 0.0, "description": "Target cell-mean temperatures after the conservative remap." }
+      },
+      "equations": [
+        {
+          "lhs": "T_new",
+          "rhs": {
+            "op": "faq",
+            "output_idx": ["i"],
+            "reduce": "+",
+            "args": ["T_old", "z_old", "h_old", "h_new", "z1", "T_edges"],
+            "ranges": { "i": { "from": "layer" }, "j": { "from": "layer" } },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "/", "args": [1.0, { "op": "index", "args": ["h_new", "i"] }] },
+                {
+                  "op": "integral",
+                  "args": [{ "op": "ppm_recon", "args": ["T_old", "T_edges"] }],
+                  "var": "layer",
+                  "lower": { "op": "index", "args": ["z1", { "op": "+", "args": ["i", 1] }] },
+                  "upper": { "op": "index", "args": ["z1", "i"] }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tests": [
+        {
+          "id": "two_layer_unit_thickness",
+          "description": "Test (1) of the problem statement, unit source thicknesses: T_new = [3/4, 29/12] degC.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "parameter_overrides": {
+            "z_old": [0.0, -1.0, -2.0],
+            "z1": [0.0, -0.5, -2.0],
+            "h_old": [1.0, 1.0],
+            "h_new": [0.5, 1.5],
+            "T_old": [1.0, 3.0],
+            "T_edges": [[1.0, 2.0], [2.0, 4.0]]
+          },
+          "assertions": [
+            { "variable": "T_new", "time": 0.0, "coords": { "layer": 1 }, "expected": 0.75, "tolerance": { "rel": 1e-12 } },
+            { "variable": "T_new", "time": 0.0, "coords": { "layer": 2 }, "expected": 2.4166666666666665, "tolerance": { "rel": 1e-12 } }
+          ]
+        },
+        {
+          "id": "two_layer_thick_source",
+          "description": "Test (2) of the problem statement, source thicknesses h_old = [2, 1] m so the overlap fractions must be normalized by h_old: T_new = [13/16, 147/80] degC.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "parameter_overrides": {
+            "z_old": [0.0, -2.0, -3.0],
+            "z1": [0.0, -0.5, -3.0],
+            "h_old": [2.0, 1.0],
+            "h_new": [0.5, 2.5],
+            "T_old": [1.0, 3.0],
+            "T_edges": [[1.0, 2.0], [2.0, 4.0]]
+          },
+          "assertions": [
+            { "variable": "T_new", "time": 0.0, "coords": { "layer": 1 }, "expected": 0.8125, "tolerance": { "rel": 1e-12 } },
+            { "variable": "T_new", "time": 0.0, "coords": { "layer": 2 }, "expected": 1.8375, "tolerance": { "rel": 1e-12 } }
+          ]
+        },
+        {
+          "id": "vanished_source_layer",
+          "description": "Test (3) of the problem statement, a zero-thickness source layer on top: it contributes exactly 0 and the remap is finite, T_new = [13/16, 17/16] degC.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "parameter_overrides": {
+            "z_old": [0.0, 0.0, -2.0],
+            "z1": [0.0, -0.5, -2.0],
+            "h_old": [0.0, 2.0],
+            "h_new": [0.5, 1.5],
+            "T_old": [5.0, 1.0],
+            "T_edges": [[5.0, 5.0], [1.0, 2.0]]
+          },
+          "assertions": [
+            { "variable": "T_new", "time": 0.0, "coords": { "layer": 1 }, "expected": 0.8125, "tolerance": { "rel": 1e-12 } },
+            { "variable": "T_new", "time": 0.0, "coords": { "layer": 2 }, "expected": 1.0625, "tolerance": { "rel": 1e-12 } }
+          ]
+        }
+      ]
+    }
+  }
+}

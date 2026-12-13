@@ -1,0 +1,62 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_ale_remap_cell_avg",
+    "description": "The overlap contribution of one source cell to one target cell in the MOM6 ALE conservative remap with the PPM (piecewise-PARABOLIC) reconstruction: xa times the average of the source cell's parabola over the overlap, 0 when the overlap is empty (xa <= 0, the xb > xa test of average_value_ppoly, MOM_remapping.F90:1414). The parabola u(f) = aL + (aR - aL) f + 6 a_c (f - f^2), a_c = ((u0 - aL) + (u0 - aR))/2, is integrated over the overlap fractions [A, B] of the source cell exactly as the INTEGRATION_PPM case of average_value_ppoly (MOM_remapping.F90:1422-1441): when the overlap's midpoint 0.5*(A + B) lies in the upper half of the cell the average is expressed from the upper edge, mom6_ale_remap_half_avg(e_near = aL, e_far = aR, x = A, y = B), otherwise from the lower edge with the edges swapped and the fractions reflected, mom6_ale_remap_half_avg(e_near = aR, e_far = aL, x = 1 - A, y = 1 - B) -- one half-cell law applied from either end, which keeps each fraction small and the integrand well conditioned. Scalar algebra (one source cell's six values), grid-agnostic; applied by stencils/mom6_ale_remap_overlap.",
+    "license": "MIT",
+    "tags": ["esd:stencil", "family:mom6_cgrid", "grid:mom6_cgrid", "op:integral", "order:3", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: src/ALE/MOM_remapping.F90 average_value_ppoly (:1395-1498), the INTEGRATION_PPM case."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "./mom6_ale_remap_half_avg.esm" }],
+  "operators": {
+    "mom6_ale_remap_cell_avg": {
+      "params": ["xa", "A", "B", "u0j", "aLj", "aRj"],
+      "description": "xa * (PPM average over the overlap fractions [A, B]), from the upper edge when 0.5*(A + B) < 0.5 and from the lower edge otherwise; 0 when xa <= 0.",
+      "body": {
+        "op": "ifelse",
+        "args": [
+          { "op": "<=", "args": ["xa", 0.0] },
+          0.0,
+          {
+            "op": "*",
+            "args": [
+              "xa",
+              {
+                "op": "ifelse",
+                "args": [
+                  { "op": "<", "args": [{ "op": "*", "args": [0.5, { "op": "+", "args": ["A", "B"] }] }, 0.5] },
+                  {
+                    "op": "apply_operator",
+                    "args": [],
+                    "name": "mom6_ale_remap_half_avg",
+                    "bindings": { "e_near": "aLj", "e_far": "aRj", "u0": "u0j", "x": "A", "y": "B" }
+                  },
+                  {
+                    "op": "apply_operator",
+                    "args": [],
+                    "name": "mom6_ale_remap_half_avg",
+                    "bindings": {
+                      "e_near": "aRj",
+                      "e_far": "aLj",
+                      "u0": "u0j",
+                      "x": { "op": "-", "args": [1.0, "A"] },
+                      "y": { "op": "-", "args": [1.0, "B"] }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
