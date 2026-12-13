@@ -1,0 +1,183 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "sedimentation_jh2010_step_mass_below",
+  "license": "MIT",
+  "description": "Mass per unit area of the whole arrival profile of a falling column lying below height z after one Juang & Hong (2010) fallout step: M(z) = sum over arrival layers m of sedimentation_jh2010_step_layer_mass_below(qa[m], h[m], dza[m], za[m], z), written so that it costs O(1) arithmetic per height instead of an overlap for every arrival layer. The parameters are the departure density q (the consumer's field, layer-centred over lev), the column arrays of arrival densities qa, half-jumps h, thicknesses dza and lower arrival faces za (each indexed 1..NLEV), and the height z. The arrival layers tile the column in order: za[m+1] = za[m] + dza[m] with dza[m] >= 0.95 dz[m] > 0 (sedimentation_jh2010_step_arrival_thickness), so za is increasing, and layer c = sedimentation_jh2010_step_cut_layer(za, z) is the one z cuts. Every layer above it lies wholly above z and contributes nothing; every layer below it lies wholly below z and contributes its whole mass, which the arrival keeps equal to the departure mass, dza[m] qa[m] = q[m] dz[m] (sedimentation_jh2010_step_arrival_density), and which the piecewise-linear profile integrates to exactly (its half-jumps cancel over a layer). So M(z) = P[c] + the overlap of layer c, with P[c] = sum over m < c of q[m] dz[m] the departure mass of the layers below c, an esm-spec 4.3.1 exclusive forward scan built once per column. Exact in real arithmetic. In floating point it moves M by rounding only, against the sum of every overlap: a layer within rounding of z counts as whole rather than as 1 - eps of itself, and q dz replaces dza (h + (qa - h)) as its mass. For z at or below the lowest arrival face c is 1 and the overlap 0, so M = 0.",
+  "tags": [
+   "esd:stencil",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "axes:lev",
+   "stencil_width:global",
+   "scheme:semi_lagrangian_plm",
+   "op:integrate"
+  ],
+  "references": [
+   {
+    "citation": "Juang, H.-M. H., & Hong, S.-Y. (2010). Forward semi-Lagrangian advection with mass conservation and positive definiteness for falling hydrometeors. Monthly Weather Review, 138(5), 1778-1791.",
+    "doi": "10.1175/2009MWR3109.1"
+   },
+   {
+    "citation": "WRF v4.8.0 / NCAR MMM-physics 550b5b4, phys/physics_mmm/mp_wsm6.F90, subroutines nislfv_rain_plm (lines 1879-2122) and nislfv_rain_plm6 (2125-2400)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "sedimentation_jh2010_step_layer_mass_below.esm"
+  },
+  {
+   "ref": "sedimentation_jh2010_step_cut_layer.esm"
+  }
+ ],
+ "operators": {
+  "sedimentation_jh2010_step_mass_below": {
+   "params": [
+    "q",
+    "qa",
+    "h",
+    "dza",
+    "za",
+    "z"
+   ],
+   "body": {
+    "op": "+",
+    "args": [
+     {
+      "op": "index",
+      "args": [
+       {
+        "op": "faq",
+        "args": [
+         "q",
+         "dz"
+        ],
+        "output_idx": [
+         "m_wl"
+        ],
+        "ranges": {
+         "m_wl": [
+          1,
+          "NLEV"
+         ],
+         "m_sc": [
+          1,
+          "NLEV"
+         ]
+        },
+        "filter": {
+         "op": "<",
+         "args": [
+          "m_sc",
+          "m_wl"
+         ]
+        },
+        "expr": {
+         "op": "*",
+         "args": [
+          {
+           "op": "index",
+           "args": [
+            "q",
+            "m_sc"
+           ]
+          },
+          {
+           "op": "index",
+           "args": [
+            "dz",
+            "m_sc"
+           ]
+          }
+         ]
+        },
+        "reduce": "+"
+       },
+       {
+        "op": "apply_operator",
+        "args": [],
+        "name": "sedimentation_jh2010_step_cut_layer",
+        "bindings": {
+         "za": "za",
+         "z": "z"
+        }
+       }
+      ]
+     },
+     {
+      "op": "apply_operator",
+      "args": [],
+      "name": "sedimentation_jh2010_step_layer_mass_below",
+      "bindings": {
+       "qa": {
+        "op": "index",
+        "args": [
+         "qa",
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_cut_layer",
+          "bindings": {
+           "za": "za",
+           "z": "z"
+          }
+         }
+        ]
+       },
+       "h": {
+        "op": "index",
+        "args": [
+         "h",
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_cut_layer",
+          "bindings": {
+           "za": "za",
+           "z": "z"
+          }
+         }
+        ]
+       },
+       "dza": {
+        "op": "index",
+        "args": [
+         "dza",
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_cut_layer",
+          "bindings": {
+           "za": "za",
+           "z": "z"
+          }
+         }
+        ]
+       },
+       "za": {
+        "op": "index",
+        "args": [
+         "za",
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_step_cut_layer",
+          "bindings": {
+           "za": "za",
+           "z": "z"
+          }
+         }
+        ]
+       },
+       "z": "z"
+      }
+     }
+    ]
+   }
+  }
+ }
+}
