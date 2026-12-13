@@ -1,0 +1,46 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_plm_limited_slope",
+    "description": "The per-point PLM-limited slope of a cell-centered field along one axis of the C grid (the ssh slope of the MOM6 nuopc-cap ocean export, mom_cap_methods.F90 mom_export :780-801, intended law): from the three-cell stencil f_m1, f_0, f_p1 and the masks m_lo, m_hi of the cell's low-side (west/south) and high-side (east/north) faces, the one-sided estimates slp_l = mom6_plm_edge_slope(f_0, f_m1, m_lo) and slp_r = mom6_plm_edge_slope(f_p1, f_0, m_hi) are formed ONCE and handed to mom6_plm_slope_from_edges (centered estimate, Lin-1994 limit, SIGN restoration, PCM gate). The result is a difference, not yet a gradient: the rules multiply it by the cell mask and the inverse cell spacing. Axis-agnostic: rules/mom6_cgrid_plm_slope_x and rules/mom6_cgrid_plm_slope_y apply it along i and j. Pure scalar algebra; grid-agnostic.",
+    "license": "MIT",
+    "tags": ["esd:stencil", "family:mom6_cgrid", "grid:mom6_cgrid", "op:reconstruct"],
+    "references": [
+      {
+        "citation": "MOM6 source: components/mom/MOM6/config_src/drivers/nuopc_cap/mom_cap_methods.F90 mom_export :780-801 (the PLM-limited ssh slope; the intended-law form of the quirks of bugs.md #48 of the EqESM project)."
+      },
+      {
+        "citation": "Lin, S.-J. (1994). A nearly conservative flux-reconstruction scheme. Monthly Weather Review, 122(5), 994-1011. (Eq. B2, the monotonic slope constraint.)"
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "./mom6_plm_edge_slope.esm" }, { "ref": "./mom6_plm_slope_from_edges.esm" }],
+  "operators": {
+    "mom6_plm_limited_slope": {
+      "params": ["f_m1", "f_0", "f_p1", "m_lo", "m_hi"],
+      "description": "from_edges(edge(f_0, f_m1, m_lo), edge(f_p1, f_0, m_hi), f_m1, f_0, f_p1): the PLM-limited difference of one cell along one axis.",
+      "body": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_plm_slope_from_edges",
+        "bindings": {
+          "slp_l": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "mom6_plm_edge_slope",
+            "bindings": { "f_hi": "f_0", "f_lo": "f_m1", "m": "m_lo" }
+          },
+          "slp_r": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "mom6_plm_edge_slope",
+            "bindings": { "f_hi": "f_p1", "f_lo": "f_0", "m": "m_hi" }
+          },
+          "f_m1": "f_m1",
+          "f_0": "f_0",
+          "f_p1": "f_p1"
+        }
+      }
+    }
+  }
+}

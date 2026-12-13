@@ -1,0 +1,31 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_plm_edge_slope",
+    "description": "The masked one-sided edge difference of a cell-centered field on the C grid: slp = (f_hi - f_lo) * m, zeroed when the face is closed (m = 0) -- the ONE law behind all four one-sided slope estimates of the MOM6 PLM-limited surface slope (mom_cap_methods.F90 mom_export :781-785 and :798-801). The west/south estimate of cell (i,j) is mom6_plm_edge_slope(f_hi = f(i,j), f_lo = f(i-1,j) [or f(i,j-1)], m = the west/south face mask); the east/north estimate is mom6_plm_edge_slope(f_hi = f(i+1,j) [or f(i,j+1)], f_lo = f(i,j), m = the cell's own east/north face mask). This is the INTENDED law: the mask multiplies the whole difference and the zeroing check reads the multiplier face itself. The as-written MOM6 code multiplies the mask into only the second term of the meridional differences (:798-801, a precedence quirk that coincides with this form for mask-consistent stencils) and checks the next face over, mask2dCu(i+1,j), at :795 (a check-index quirk that zeroes the east estimate spuriously when cell (i+2,j) is land) -- bugs.md #48 of the EqESM project, which keeps the as-written quirks locally. Pure scalar algebra (two field values and one face mask); grid-agnostic.",
+    "license": "MIT",
+    "tags": ["esd:stencil", "family:mom6_cgrid", "grid:mom6_cgrid", "op:reconstruct"],
+    "references": [
+      {
+        "citation": "MOM6 source: components/mom/MOM6/config_src/drivers/nuopc_cap/mom_cap_methods.F90 mom_export :781-785 and :798-801 (the masked one-sided slopes of the PLM-limited ssh gradient; the intended-law form of the quirks at :795 and :798-801, bugs.md #48 of the EqESM project)."
+      },
+      {
+        "citation": "Lin, S.-J. (1994). A nearly conservative flux-reconstruction scheme. Monthly Weather Review, 122(5), 994-1011. (Eq. B2, the monotonic slope constraint.)"
+      }
+    ]
+  },
+  "operators": {
+    "mom6_plm_edge_slope": {
+      "params": ["f_hi", "f_lo", "m"],
+      "description": "The masked one-sided difference across one face (mom_cap_methods.F90:781-785, 798-801, intended law): (f_hi - f_lo) * m, and exactly 0.0 when the face is closed (m = 0).",
+      "body": {
+        "op": "ifelse",
+        "args": [
+          { "op": "==", "args": ["m", 0.0] },
+          0.0,
+          { "op": "*", "args": [{ "op": "-", "args": ["f_hi", "f_lo"] }, "m"] }
+        ]
+      }
+    }
+  }
+}

@@ -1,531 +1,71 @@
 {
- "esm": "2.4.0",
- "metadata": {
-  "name": "mom6_cgrid_plm_slope_x",
-  "description": "The zonal PLM-limited slope of a cell-centered surface field on the mom6_cgrid (the ssh-slope of the MOM6 nuopc-cap ocean export, mom_cap_methods.F90 mom_export :780-795): lowers D(ssh, wrt: x) of a [i, j]-shaped field to dhdx(i,j) = maskT * idxT * slp_gate(slp_L, slp_R, slp_sign(slp_C, slp_mag(slp_C, ssh stencil))) -- the masked west/east edge quotients (stencils/mom6_plm_slope_x_l and stencils/mom6_plm_slope_x_r, the masks multiplying the whole difference and the zeroing check reading the multiplier face itself: the INTENDED law, without the check-index quirk of the as-written MOM6 code at :795, which reads the neighbor-face mask mcu(i+1,j) and zeroes slp_R spuriously when cell (i+2,j) is land -- bugs.md #48 of the EqESM project, which keeps the as-written quirk locally), the centered difference (stencils/mom6_plm_slope_center), the Lin-1994 monotonic magnitude (stencils/mom6_plm_slope_mag), the SIGN restoration (stencils/mom6_plm_slope_sign) and the PCM gate (stencils/mom6_plm_slope_gate). Free-name contract (resolved in the consuming model, esm-spec 9.6.8): the cell mask maskT, the inverse zonal cell spacing idxT (1/dx at the T points), and the east-face mask mcu (the C-grid u-mask of grids/mom6_cgrid/grid.esm); the boundary strips (i = 1, i = N_I, j = 1, j = N_J) carry the explicit value 0.0 (stencil-supply cells, not part of the traced data). Match-scoped with where {ssh: {shape: [i, j]}} (esm-spec 9.6.1); a 3-D [i, j, k] field does not match (spell the per-layer application, or see the momentum rules).",
-  "license": "MIT",
-  "tags": [
-   "esd:rule",
-   "family:mom6_cgrid",
-   "grid:mom6_cgrid",
-   "op:grad",
-   "order:1",
-   "stencil_width:1",
-   "bc:wall",
-   "spec:9.6.8",
-   "axes:i,j"
-  ],
-  "references": [
-   {
-    "citation": "MOM6 source: components/mom/MOM6/config_src/drivers/nuopc_cap/mom_cap_methods.F90 mom_export :756-810 (the PLM-limited ssh slope; the intended-law form of the check-index quirk at :795, bugs.md #48 of the EqESM project)."
-   },
-   {
-    "citation": "Lin, S.-J. (1994). A nearly conservative flux-reconstruction scheme. Monthly Weather Review, 122(5), 994-1011. (Eq. B2, the monotonic slope constraint.)"
-   }
-  ]
- },
- "operator_imports": [
-  {
-   "ref": "../grid.esm"
-  },
-  {
-   "ref": "../stencils/mom6_plm_slope_x_l.esm"
-  },
-  {
-   "ref": "../stencils/mom6_plm_slope_x_r.esm"
-  },
-  {
-   "ref": "../stencils/mom6_plm_slope_center.esm"
-  },
-  {
-   "ref": "../stencils/mom6_plm_slope_mag.esm"
-  },
-  {
-   "ref": "../stencils/mom6_plm_slope_sign.esm"
-  },
-  {
-   "ref": "../stencils/mom6_plm_slope_gate.esm"
-  }
- ],
- "operators": {
-  "mom6_cgrid_plm_slope_x": {
-   "params": [
-    "ssh"
-   ],
-   "priority": 10,
-   "match": {
-    "op": "partial",
-    "args": [
-     "ssh"
-    ],
-    "wrt": "x"
-   },
-   "where": {
-    "ssh": {
-     "shape": [
-      "i",
-      "j"
-     ]
-    }
-   },
-   "body": {
-    "op": "makearray",
-    "args": [],
-    "regions": [
-     [
-      [
-       2,
-       {
-        "op": "-",
-        "args": [
-         "N_I",
-         1
-        ]
-       }
-      ],
-      [
-       2,
-       {
-        "op": "-",
-        "args": [
-         "N_J",
-         1
-        ]
-       }
-      ]
-     ],
-     [
-      [
-       1,
-       1
-      ],
-      [
-       1,
-       "N_J"
-      ]
-     ],
-     [
-      [
-       "N_I",
-       "N_I"
-      ],
-      [
-       1,
-       "N_J"
-      ]
-     ],
-     [
-      [
-       2,
-       {
-        "op": "-",
-        "args": [
-         "N_I",
-         1
-        ]
-       }
-      ],
-      [
-       1,
-       1
-      ]
-     ],
-     [
-      [
-       2,
-       {
-        "op": "-",
-        "args": [
-         "N_I",
-         1
-        ]
-       }
-      ],
-      [
-       "N_J",
-       "N_J"
-      ]
-     ]
-    ],
-    "values": [
-     {
-      "op": "faq",
-      "output_idx": [
-       "i",
-       "j"
-      ],
-      "args": [
-       "ssh",
-       "mcu",
-       "maskT",
-       "idxT"
-      ],
-      "ranges": {
-       "i": [
-        2,
-        {
-         "op": "-",
-         "args": [
-          "N_I",
-          1
-         ]
-        }
-       ],
-       "j": [
-        2,
-        {
-         "op": "-",
-         "args": [
-          "N_J",
-          1
-         ]
-        }
-       ]
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_plm_slope_x",
+    "description": "The zonal PLM-limited slope of a cell-centered surface field on the mom6_cgrid (the ssh slope of the MOM6 nuopc-cap ocean export, mom_cap_methods.F90 mom_export :780-797): lowers D(ssh, wrt: x) of a [i, j]-shaped field to dhdx(i,j) = mask(i,j) * IdxT(i,j) * mom6_plm_limited_slope(ssh(i-1,j), ssh(i,j), ssh(i+1,j), mask2dCu(i-1,j), mask2dCu(i,j)) -- the per-point law of stencils/mom6_plm_limited_slope (masked one-sided differences, centered estimate, Lin-1994 limit, SIGN restoration, PCM gate) in its INTENDED form (see stencils/mom6_plm_edge_slope for the as-written MOM6 check-index quirk of bugs.md #48 of the EqESM project). Free-name contract (resolved in the consuming model, esm-spec 9.6.8): mask and IdxT are the grid's own contract names (the 0/1 ocean-cell indicator and 1/dxT at the T points, [i,j], declared in the FREE-NAME CONTRACT of grids/mom6_cgrid/grid.esm); mask2dCu is an ADDITIONAL free name this rule introduces and grid.esm does not declare: the 0/1 east-face (C-grid u-point) mask, [i,j], with mask2dCu(i,j) the face between cells (i,j) and (i+1,j) -- MOM6's G%mask2dCu, which on the interior equals mask(i,j) * mask(i+1,j); the consumer binds it from its own state. The boundary strips (i = 1, i = N_I, j = 1, j = N_J) carry the explicit value 0.0 (stencil-supply cells, not part of the traced data). Match-scoped with where {ssh: {shape: [i, j]}} (esm-spec 9.6.1); a 3-D [i, j, k] field does not match.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:grad", "order:1", "stencil_width:1", "bc:wall", "spec:9.6.8", "axes:i,j"],
+    "references": [
+      {
+        "citation": "MOM6 source: components/mom/MOM6/config_src/drivers/nuopc_cap/mom_cap_methods.F90 mom_export :756-810 (the PLM-limited ssh slope; the intended-law form of the check-index quirk at :795, bugs.md #48 of the EqESM project)."
       },
-      "expr": {
-       "op": "*",
-       "args": [
-        {
-         "op": "index",
-         "args": [
-          "maskT",
-          "i",
-          "j"
-         ]
-        },
-        {
-         "op": "*",
-         "args": [
-          {
-           "op": "index",
-           "args": [
-            "idxT",
-            "i",
-            "j"
-           ]
-          },
-          {
-           "op": "apply_operator",
-           "args": [],
-           "name": "mom6_plm_slope_gate",
-           "bindings": {
-            "slp_l": {
-             "op": "apply_operator",
-             "args": [],
-             "name": "mom6_plm_slope_x_l",
-             "bindings": {
-              "f_c": {
-               "op": "index",
-               "args": [
-                "ssh",
-                "i",
-                "j"
-               ]
-              },
-              "f_w": {
-               "op": "index",
-               "args": [
-                "ssh",
-                {
-                 "op": "-",
-                 "args": [
-                  "i",
-                  1
-                 ]
-                },
-                "j"
-               ]
-              },
-              "m_w": {
-               "op": "index",
-               "args": [
-                "mcu",
-                {
-                 "op": "-",
-                 "args": [
-                  "i",
-                  1
-                 ]
-                },
-                "j"
-               ]
-              }
-             }
-            },
-            "slp_r": {
-             "op": "apply_operator",
-             "args": [],
-             "name": "mom6_plm_slope_x_r",
-             "bindings": {
-              "f_c": {
-               "op": "index",
-               "args": [
-                "ssh",
-                "i",
-                "j"
-               ]
-              },
-              "f_e": {
-               "op": "index",
-               "args": [
-                "ssh",
-                {
-                 "op": "+",
-                 "args": [
-                  "i",
-                  1
-                 ]
-                },
-                "j"
-               ]
-              },
-              "m": {
-               "op": "index",
-               "args": [
-                "mcu",
-                "i",
-                "j"
-               ]
-              }
-             }
-            },
-            "slope": {
-             "op": "apply_operator",
-             "args": [],
-             "name": "mom6_plm_slope_sign",
-             "bindings": {
-              "slp_c": {
-               "op": "apply_operator",
-               "args": [],
-               "name": "mom6_plm_slope_center",
-               "bindings": {
-                "slp_l": {
-                 "op": "apply_operator",
-                 "args": [],
-                 "name": "mom6_plm_slope_x_l",
-                 "bindings": {
-                  "f_c": {
-                   "op": "index",
-                   "args": [
-                    "ssh",
-                    "i",
-                    "j"
-                   ]
-                  },
-                  "f_w": {
-                   "op": "index",
-                   "args": [
-                    "ssh",
-                    {
-                     "op": "-",
-                     "args": [
-                      "i",
-                      1
-                     ]
-                    },
-                    "j"
-                   ]
-                  },
-                  "m_w": {
-                   "op": "index",
-                   "args": [
-                    "mcu",
-                    {
-                     "op": "-",
-                     "args": [
-                      "i",
-                      1
-                     ]
-                    },
-                    "j"
-                   ]
-                  }
-                 }
-                },
-                "slp_r": {
-                 "op": "apply_operator",
-                 "args": [],
-                 "name": "mom6_plm_slope_x_r",
-                 "bindings": {
-                  "f_c": {
-                   "op": "index",
-                   "args": [
-                    "ssh",
-                    "i",
-                    "j"
-                   ]
-                  },
-                  "f_e": {
-                   "op": "index",
-                   "args": [
-                    "ssh",
-                    {
-                     "op": "+",
-                     "args": [
-                      "i",
-                      1
-                     ]
-                    },
-                    "j"
-                   ]
-                  },
-                  "m": {
-                   "op": "index",
-                   "args": [
-                    "mcu",
-                    "i",
-                    "j"
-                   ]
-                  }
-                 }
-                }
-               }
-              },
-              "mag": {
-               "op": "apply_operator",
-               "args": [],
-               "name": "mom6_plm_slope_mag",
-               "bindings": {
-                "slp_c": {
-                 "op": "apply_operator",
-                 "args": [],
-                 "name": "mom6_plm_slope_center",
-                 "bindings": {
-                  "slp_l": {
-                   "op": "apply_operator",
-                   "args": [],
-                   "name": "mom6_plm_slope_x_l",
-                   "bindings": {
-                    "f_c": {
-                     "op": "index",
-                     "args": [
-                      "ssh",
-                      "i",
-                      "j"
-                     ]
-                    },
-                    "f_w": {
-                     "op": "index",
-                     "args": [
-                      "ssh",
-                      {
-                       "op": "-",
-                       "args": [
-                        "i",
-                        1
-                       ]
-                      },
-                      "j"
-                     ]
-                    },
-                    "m_w": {
-                     "op": "index",
-                     "args": [
-                      "mcu",
-                      {
-                       "op": "-",
-                       "args": [
-                        "i",
-                        1
-                       ]
-                      },
-                      "j"
-                     ]
-                    }
-                   }
-                  },
-                  "slp_r": {
-                   "op": "apply_operator",
-                   "args": [],
-                   "name": "mom6_plm_slope_x_r",
-                   "bindings": {
-                    "f_c": {
-                     "op": "index",
-                     "args": [
-                      "ssh",
-                      "i",
-                      "j"
-                     ]
-                    },
-                    "f_e": {
-                     "op": "index",
-                     "args": [
-                      "ssh",
-                      {
-                       "op": "+",
-                       "args": [
-                        "i",
-                        1
-                       ]
-                      },
-                      "j"
-                     ]
-                    },
-                    "m": {
-                     "op": "index",
-                     "args": [
-                      "mcu",
-                      "i",
-                      "j"
-                     ]
-                    }
-                   }
-                  }
-                 }
-                },
-                "f_m1": {
-                 "op": "index",
-                 "args": [
-                  "ssh",
-                  {
-                   "op": "-",
-                   "args": [
-                    "i",
-                    1
-                   ]
-                  },
-                  "j"
-                 ]
-                },
-                "f_0": {
-                 "op": "index",
-                 "args": [
-                  "ssh",
-                  "i",
-                  "j"
-                 ]
-                },
-                "f_p1": {
-                 "op": "index",
-                 "args": [
-                  "ssh",
-                  {
-                   "op": "+",
-                   "args": [
-                    "i",
-                    1
-                   ]
-                  },
-                  "j"
-                 ]
-                }
-               }
-              }
-             }
-            }
-           }
-          }
-         ]
-        }
-       ]
+      {
+        "citation": "Lin, S.-J. (1994). A nearly conservative flux-reconstruction scheme. Monthly Weather Review, 122(5), 994-1011. (Eq. B2, the monotonic slope constraint.)"
       }
-     },
-     0.0,
-     0.0,
-     0.0,
-     0.0
     ]
-   }
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }, { "ref": "../stencils/mom6_plm_limited_slope.esm" }],
+  "operators": {
+    "mom6_cgrid_plm_slope_x": {
+      "params": ["ssh"],
+      "priority": 10,
+      "match": { "op": "partial", "args": ["ssh"], "wrt": "x" },
+      "where": { "ssh": { "shape": ["i", "j"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[2, { "op": "-", "args": ["N_I", 1] }], [2, { "op": "-", "args": ["N_J", 1] }]],
+          [[1, 1], [1, "N_J"]],
+          [["N_I", "N_I"], [1, "N_J"]],
+          [[2, { "op": "-", "args": ["N_I", 1] }], [1, 1]],
+          [[2, { "op": "-", "args": ["N_I", 1] }], ["N_J", "N_J"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j"],
+            "args": ["ssh", "mask2dCu", "mask", "IdxT"],
+            "ranges": {
+              "i": [2, { "op": "-", "args": ["N_I", 1] }],
+              "j": [2, { "op": "-", "args": ["N_J", 1] }]
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["mask", "i", "j"] },
+                { "op": "index", "args": ["IdxT", "i", "j"] },
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "mom6_plm_limited_slope",
+                  "bindings": {
+                    "f_m1": { "op": "index", "args": ["ssh", { "op": "-", "args": ["i", 1] }, "j"] },
+                    "f_0": { "op": "index", "args": ["ssh", "i", "j"] },
+                    "f_p1": { "op": "index", "args": ["ssh", { "op": "+", "args": ["i", 1] }, "j"] },
+                    "m_lo": { "op": "index", "args": ["mask2dCu", { "op": "-", "args": ["i", 1] }, "j"] },
+                    "m_hi": { "op": "index", "args": ["mask2dCu", "i", "j"] }
+                  }
+                }
+              ]
+            }
+          },
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
   }
- }
 }

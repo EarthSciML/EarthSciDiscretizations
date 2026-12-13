@@ -1,1287 +1,245 @@
 {
- "esm": "2.4.0",
- "metadata": {
-  "name": "mom6_cgrid_plm_slope",
-  "description": "Numeric driver for the PLM-limited surface-slope rules of grids/mom6_cgrid (rules/mom6_cgrid_plm_slope_x.esm and rules/mom6_cgrid_plm_slope_y.esm, the ssh-slope of the MOM6 nuopc-cap ocean export, mom_cap_methods.F90 mom_export :756-810 in its INTENDED-law form without the check-index quirk of bugs.md #48 of the EqESM project): D(ssh, x) / D(ssh, y) of a [i, j] field lower to dhdx = maskT * idxT * slp_gate(slp_L, slp_R, slp_sign(slp_C, slp_mag(slp_C, ssh stencil))) and its y-mirror, the boundary strips (i = 1, i = N_I, j = 1, j = N_J) carrying the explicit value 0.0 (stencil-supply cells). THREE models pin the three behaviors of the law on the N_I = N_J = 5 exemplar grid: the LINEAR field ssh = i + j with all masks open and the binary-exact spacing idxT = idyT = 1/2 (slp_L = slp_R = 1, slp_C = 1, mag = min(1, 2*min(1,1)) = 1, gate open, so dhdx = dhdy = 1/2 on every interior cell), the EXTREMUM field ssh = (i-3)^2 + (j-3)^2 (the Lin-1994 magnitude and the PCM gate both zero the slope at the local minimum, while a cell one step off-center keeps dhdx = 1.0 along its away-from-center axis and loses the cross-axis slope to the gate), and the MASKED face field ssh = i + j with the cell mask closed at column 3 and the east face mcu(3,j) closed (maskT zeroes the cell outright; the closed multiplier face zeroes slp_R of cell 3 and slp_L of cell 4, and the gate then closes both). Every expected value is dyadic (1/2, 1.0, 0.0), asserted at rel 1e-12. Each model imports the rules through metaparameter bindings only and supplies the free-name contract (maskT / idxT / mcu for the x rule, maskT / idyT / mcv for the y rule) as its own parameters, the pattern of the EqESM consumer.",
-  "license": "MIT",
-  "tags": [
-   "esd:problem",
-   "grid:mom6_cgrid",
-   "equation:grad"
-  ],
-  "references": [
-   {
-    "citation": "MOM6 source: components/mom/MOM6/config_src/drivers/nuopc_cap/mom_cap_methods.F90 mom_export :756-810 (the PLM-limited ssh slope; the intended-law form of the check-index quirk at :795, bugs.md #48 of the EqESM project)."
-   },
-   {
-    "citation": "Lin, S.-J. (1994). A nearly conservative flux-reconstruction scheme. Monthly Weather Review, 122(5), 994-1011. (Eq. B2, the monotonic slope constraint.)"
-   }
-  ]
- },
- "metaparameters": {
-  "N_I": {
-   "type": "integer",
-   "default": 5,
-   "description": "Number of T cells along the exemplar x axis, [-]"
-  },
-  "N_J": {
-   "type": "integer",
-   "default": 5,
-   "description": "Number of T cells along the exemplar y axis, [-]"
-  }
- },
- "index_sets": {
-  "i": {
-   "kind": "interval",
-   "size": "N_I"
-  },
-  "j": {
-   "kind": "interval",
-   "size": "N_J"
-  }
- },
- "models": {
-  "LinearSlope": {
-   "operator_imports": [
-    {
-     "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm",
-     "bindings": {
-      "N_I": "N_I",
-      "N_J": "N_J"
-     }
-    },
-    {
-     "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm",
-     "bindings": {
-      "N_I": "N_I",
-      "N_J": "N_J"
-     }
-    }
-   ],
-   "variables": {
-    "ssh": {
-     "type": "parameter",
-     "units": "m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The linear surface height ssh = i + j, [m]",
-     "default": [
-      [
-       2.0,
-       3.0,
-       4.0,
-       5.0,
-       6.0
-      ],
-      [
-       3.0,
-       4.0,
-       5.0,
-       6.0,
-       7.0
-      ],
-      [
-       4.0,
-       5.0,
-       6.0,
-       7.0,
-       8.0
-      ],
-      [
-       5.0,
-       6.0,
-       7.0,
-       8.0,
-       9.0
-      ],
-      [
-       6.0,
-       7.0,
-       8.0,
-       9.0,
-       10.0
-      ]
-     ]
-    },
-    "maskT": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The cell mask, all cells open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "idxT": {
-     "type": "parameter",
-     "units": "1/m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The inverse zonal cell spacing 1/dx = 1/2 at every T point (binary-exact), [1/m]",
-     "default": [
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ]
-     ]
-    },
-    "idyT": {
-     "type": "parameter",
-     "units": "1/m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The inverse meridional cell spacing 1/dy = 1/2 at every T point (binary-exact), [1/m]",
-     "default": [
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ]
-     ]
-    },
-    "mcu": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The C-grid east-face u-mask, all faces open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "mcv": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The C-grid north-face v-mask, all faces open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "dhdx": {
-     "type": "unknown",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The lowered zonal slope maskT * idxT * gate(slp_L, slp_R, sign(slp_C, mag)): 1/2 on every interior cell of the linear field, 0 on the boundary strips."
-    },
-    "dhdy": {
-     "type": "unknown",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The lowered meridional slope maskT * idyT * gate(slp_S, slp_N, sign(slp_C, mag)): 1/2 on every interior cell of the linear field, 0 on the boundary strips."
-    }
-   },
-   "equations": [
-    {
-     "lhs": "dhdx",
-     "rhs": {
-      "op": "partial",
-      "args": [
-       "ssh"
-      ],
-      "wrt": "x"
-     }
-    },
-    {
-     "lhs": "dhdy",
-     "rhs": {
-      "op": "partial",
-      "args": [
-       "ssh"
-      ],
-      "wrt": "y"
-     }
-    }
-   ],
-   "tests": [
-    {
-     "id": "linear_interior",
-     "description": "Instant gate for the linear field: slp_L = slp_R = 1, slp_C = 1, mag = min(1, 2*min(1,1)) = 1, gate open, so dhdx = dhdy = 1/2 on every interior cell (pinned at three cells per direction); the boundary strips (i = 1, i = 5, j = 1, j = 5) are explicit zeros.",
-     "time_span": {
-      "start": 0.0,
-      "end": 0.0
-     },
-     "tolerance": {
-      "rel": 1e-12
-     },
-     "assertions": [
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_plm_slope",
+    "description": "Numeric driver for the PLM-limited surface-slope rules of grids/mom6_cgrid (rules/mom6_cgrid_plm_slope_x.esm and rules/mom6_cgrid_plm_slope_y.esm, the ssh slope of the MOM6 nuopc-cap ocean export, mom_cap_methods.F90 mom_export :756-810 in its INTENDED-law form without the quirks of bugs.md #48 of the EqESM project): D(ssh, x) / D(ssh, y) of a [i, j] field lower to dhdx = mask * IdxT * mom6_plm_limited_slope(ssh(i-1,j), ssh(i,j), ssh(i+1,j), mask2dCu(i-1,j), mask2dCu(i,j)) and its y-mirror, the boundary strips (i = 1, i = N_I, j = 1, j = N_J) carrying the explicit value 0.0 (stencil-supply cells). FOUR models pin the four behaviors of the law on the N_I = N_J = 5 exemplar grid: LinearSlope (ssh = i + j, all masks open, IdxT = IdyT = 1/2: every limiter step passes the centered slope through, dhdx = dhdy = 1/2 on every interior cell), ExtremumGate (the bowl ssh = (i-3)^2 + (j-3)^2: the PCM gate zeroes the slope at the local minimum and across the ridge, while the away-from-center slope survives with the limiter exactly at its bound), LimitedSlope (ssh = g(i) - g(j) with g = [0, 1, 10, 11, 12]: the Lin-1994 limiter STRICTLY cuts the centered estimate next to the jump, in both directions and both signs) and MaskedFace (ssh = i + j with land column i = 4 and the face masks mask2dCu/mask2dCv derived from it as MOM6 does: the cell mask zeroes the land cell, the closed east face of cell 3 gates its slope). Expected values are hand-derived from the MOM6 law (dyadic, asserted at rel 1e-12). Each model imports the rules through metaparameter bindings only and supplies the free-name contract (mask / IdxT / mask2dCu for the x rule, mask / IdyT / mask2dCv for the y rule) as its own parameters, the pattern of the EqESM consumer; spatially uniform fields use a scalar default.",
+    "license": "MIT",
+    "tags": ["esd:problem", "grid:mom6_cgrid", "equation:grad"],
+    "references": [
       {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 2,
-        "j": 2
-       }
+        "citation": "MOM6 source: components/mom/MOM6/config_src/drivers/nuopc_cap/mom_cap_methods.F90 mom_export :756-810 (the PLM-limited ssh slope; the intended-law form of the check-index quirk at :795, bugs.md #48 of the EqESM project)."
       },
       {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 3,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 4,
-        "j": 4
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 3,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 2,
-        "j": 4
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 1,
-        "j": 2
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 5,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 3,
-        "j": 1
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 2,
-        "j": 5
-       }
+        "citation": "Lin, S.-J. (1994). A nearly conservative flux-reconstruction scheme. Monthly Weather Review, 122(5), 994-1011. (Eq. B2, the monotonic slope constraint.)"
       }
-     ]
-    }
-   ]
+    ]
   },
-  "ExtremumGate": {
-   "operator_imports": [
-    {
-     "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm",
-     "bindings": {
-      "N_I": "N_I",
-      "N_J": "N_J"
-     }
-    },
-    {
-     "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm",
-     "bindings": {
-      "N_I": "N_I",
-      "N_J": "N_J"
-     }
-    }
-   ],
-   "variables": {
-    "ssh": {
-     "type": "parameter",
-     "units": "m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The bowl surface height ssh = (i-3)^2 + (j-3)^2 with its local minimum at cell (3,3), [m]",
-     "default": [
-      [
-       8.0,
-       5.0,
-       4.0,
-       5.0,
-       8.0
-      ],
-      [
-       5.0,
-       2.0,
-       1.0,
-       2.0,
-       5.0
-      ],
-      [
-       4.0,
-       1.0,
-       0.0,
-       1.0,
-       4.0
-      ],
-      [
-       5.0,
-       2.0,
-       1.0,
-       2.0,
-       5.0
-      ],
-      [
-       8.0,
-       5.0,
-       4.0,
-       5.0,
-       8.0
-      ]
-     ]
-    },
-    "maskT": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The cell mask, all cells open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "idxT": {
-     "type": "parameter",
-     "units": "1/m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The inverse zonal cell spacing 1/2, [1/m]",
-     "default": [
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ]
-     ]
-    },
-    "idyT": {
-     "type": "parameter",
-     "units": "1/m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The inverse meridional cell spacing 1/2, [1/m]",
-     "default": [
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ]
-     ]
-    },
-    "mcu": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The C-grid east-face u-mask, all faces open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "mcv": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The C-grid north-face v-mask, all faces open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "dhdx": {
-     "type": "unknown",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The lowered zonal slope of the bowl: 0 at the minimum cell (3,3) (the Lin-1994 magnitude and the PCM gate both close), 1.0 at (4,3) along the away-from-center axis, 0 at (3,4) where the ridge gates the cross-axis slope."
-    },
-    "dhdy": {
-     "type": "unknown",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The lowered meridional slope of the bowl: 0 at the minimum cell (3,3), 1.0 at (3,4) along the away-from-center axis, 0 at (4,3) where the ridge gates the cross-axis slope."
-    }
-   },
-   "equations": [
-    {
-     "lhs": "dhdx",
-     "rhs": {
-      "op": "partial",
-      "args": [
-       "ssh"
-      ],
-      "wrt": "x"
-     }
-    },
-    {
-     "lhs": "dhdy",
-     "rhs": {
-      "op": "partial",
-      "args": [
-       "ssh"
-      ],
-      "wrt": "y"
-     }
-    }
-   ],
-   "tests": [
-    {
-     "id": "extremum_gate",
-     "description": "Instant gate for the bowl field: at the minimum cell (3,3) slp_L = -1 and slp_R = 1 give slp_C = 0 (mag = 0) and a NEGATIVE product (PCM gate 0), so dhdx = dhdy = 0; at (4,3) the away-from-center zonal stencil reads ssh = [0, 1, 4] (slp_L = 1, slp_R = 3, slp_C = 2, mag = min(2, 2*min(1,3)) = 2, gate open) so dhdx = 1.0 while the meridional stencil reads [2, 1, 2] (slp_S = -1, slp_N = 1, gate 0) so dhdy = 0; the mirror at (3,4) swaps the two.",
-     "time_span": {
-      "start": 0.0,
-      "end": 0.0
-     },
-     "tolerance": {
-      "rel": 1e-12
-     },
-     "assertions": [
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 3,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 3,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 1.0,
-       "coords": {
-        "i": 4,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 4,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 1.0,
-       "coords": {
-        "i": 3,
-        "j": 4
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 3,
-        "j": 4
-       }
-      }
-     ]
-    }
-   ]
+  "metaparameters": {
+    "N_I": { "type": "integer", "default": 5, "description": "Number of T cells along the exemplar x axis, [-]" },
+    "N_J": { "type": "integer", "default": 5, "description": "Number of T cells along the exemplar y axis, [-]" }
   },
-  "MaskedFace": {
-   "operator_imports": [
-    {
-     "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm",
-     "bindings": {
-      "N_I": "N_I",
-      "N_J": "N_J"
-     }
+  "index_sets": {
+    "i": { "kind": "interval", "size": "N_I" },
+    "j": { "kind": "interval", "size": "N_J" }
+  },
+  "models": {
+    "LinearSlope": {
+      "operator_imports": [
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } }
+      ],
+      "variables": {
+        "ssh": {
+          "type": "parameter", "units": "m", "shape": ["i", "j"],
+          "description": "The linear surface height ssh = i + j (rows are i), [m]",
+          "default": [
+            [2.0, 3.0, 4.0, 5.0, 6.0],
+            [3.0, 4.0, 5.0, 6.0, 7.0],
+            [4.0, 5.0, 6.0, 7.0, 8.0],
+            [5.0, 6.0, 7.0, 8.0, 9.0],
+            [6.0, 7.0, 8.0, 9.0, 10.0]
+          ]
+        },
+        "mask": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The 0/1 ocean-cell indicator, all cells open, [-]" },
+        "IdxT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse zonal cell spacing 1/dxT = 1/2 at every T point (binary-exact), [1/m]" },
+        "IdyT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse meridional cell spacing 1/dyT = 1/2 at every T point (binary-exact), [1/m]" },
+        "mask2dCu": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The C-grid east-face (u-point) mask, all faces open, [-]" },
+        "mask2dCv": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The C-grid north-face (v-point) mask, all faces open, [-]" },
+        "dhdx": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered zonal slope: 1/2 on every interior cell of the linear field, 0 on the boundary strips." },
+        "dhdy": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered meridional slope: 1/2 on every interior cell of the linear field, 0 on the boundary strips." }
+      },
+      "equations": [
+        { "lhs": "dhdx", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "x" } },
+        { "lhs": "dhdy", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "y" } }
+      ],
+      "tests": [
+        {
+          "id": "linear_interior",
+          "description": "Instant gate for the linear field: slp_L = slp_R = 1, slp_C = 1, limit min(1, 2*min(1,1)) = 1, gate open, so dhdx = dhdy = 1/2 on every interior cell (pinned at three cells per direction); the boundary strips (i = 1, i = 5, j = 1, j = 5) are explicit zeros.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "tolerance": { "rel": 1e-12 },
+          "assertions": [
+            { "variable": "dhdx", "time": 0.0, "expected": 0.5, "coords": { "i": 2, "j": 2 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.5, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.5, "coords": { "i": 4, "j": 4 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.5, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.5, "coords": { "i": 2, "j": 4 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.0, "coords": { "i": 1, "j": 2 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.0, "coords": { "i": 5, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 1 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.0, "coords": { "i": 2, "j": 5 } }
+          ]
+        }
+      ]
     },
-    {
-     "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm",
-     "bindings": {
-      "N_I": "N_I",
-      "N_J": "N_J"
-     }
+    "ExtremumGate": {
+      "operator_imports": [
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } }
+      ],
+      "variables": {
+        "ssh": {
+          "type": "parameter", "units": "m", "shape": ["i", "j"],
+          "description": "The bowl surface height ssh = (i-3)^2 + (j-3)^2 with its local minimum at cell (3,3) (rows are i), [m]",
+          "default": [
+            [8.0, 5.0, 4.0, 5.0, 8.0],
+            [5.0, 2.0, 1.0, 2.0, 5.0],
+            [4.0, 1.0, 0.0, 1.0, 4.0],
+            [5.0, 2.0, 1.0, 2.0, 5.0],
+            [8.0, 5.0, 4.0, 5.0, 8.0]
+          ]
+        },
+        "mask": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The 0/1 ocean-cell indicator, all cells open, [-]" },
+        "IdxT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse zonal cell spacing 1/2, [1/m]" },
+        "IdyT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse meridional cell spacing 1/2, [1/m]" },
+        "mask2dCu": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The C-grid east-face (u-point) mask, all faces open, [-]" },
+        "mask2dCv": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The C-grid north-face (v-point) mask, all faces open, [-]" },
+        "dhdx": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered zonal slope of the bowl: 0 at the minimum cell (3,3), 1.0 at (4,3) along the away-from-center axis, 0 at (3,4) where the ridge gates the cross-axis slope." },
+        "dhdy": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered meridional slope of the bowl: 0 at the minimum cell (3,3), 1.0 at (3,4) along the away-from-center axis, 0 at (4,3) where the ridge gates the cross-axis slope." }
+      },
+      "equations": [
+        { "lhs": "dhdx", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "x" } },
+        { "lhs": "dhdy", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "y" } }
+      ],
+      "tests": [
+        {
+          "id": "extremum_gate",
+          "description": "Instant gate for the bowl field: at the minimum cell (3,3) slp_L = -1 and slp_R = 1 give slp_C = 0 and a NEGATIVE product (PCM gate 0), so dhdx = dhdy = 0; at (4,3) the away-from-center zonal stencil reads ssh = [0, 1, 4] (slp_L = 1, slp_R = 3, slp_C = 2, limit min(2, 2*min(1,3)) = 2 -- the bound is met, not cut -- gate open) so dhdx = 1.0 while the meridional stencil reads [2, 1, 2] (slp_S = -1, slp_N = 1, gate 0) so dhdy = 0; the mirror at (3,4) swaps the two.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "tolerance": { "rel": 1e-12 },
+          "assertions": [
+            { "variable": "dhdx", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 1.0, "coords": { "i": 4, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.0, "coords": { "i": 4, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 1.0, "coords": { "i": 3, "j": 4 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 4 } }
+          ]
+        }
+      ]
+    },
+    "LimitedSlope": {
+      "operator_imports": [
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } }
+      ],
+      "variables": {
+        "ssh": {
+          "type": "parameter", "units": "m", "shape": ["i", "j"],
+          "description": "The jump field ssh = g(i) - g(j), g = [0, 1, 10, 11, 12] (rows are i): a unit ramp, a jump of 9 between cells 2 and 3, then a unit ramp again, rising in i and falling in j, [m]",
+          "default": [
+            [0.0, -1.0, -10.0, -11.0, -12.0],
+            [1.0, 0.0, -9.0, -10.0, -11.0],
+            [10.0, 9.0, 0.0, -1.0, -2.0],
+            [11.0, 10.0, 1.0, 0.0, -1.0],
+            [12.0, 11.0, 2.0, 1.0, 0.0]
+          ]
+        },
+        "mask": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The 0/1 ocean-cell indicator, all cells open, [-]" },
+        "IdxT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.25, "description": "The inverse zonal cell spacing 1/dxT = 1/4 (binary-exact; differs from IdyT so a swapped spacing fails), [1/m]" },
+        "IdyT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse meridional cell spacing 1/dyT = 1/2, [1/m]" },
+        "mask2dCu": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The C-grid east-face (u-point) mask, all faces open, [-]" },
+        "mask2dCv": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 1.0, "description": "The C-grid north-face (v-point) mask, all faces open, [-]" },
+        "dhdx": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered zonal slope: limited to 1/2 at i = 2 and i = 3 (beside the jump), the unlimited 1/4 at i = 4." },
+        "dhdy": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered meridional slope: limited to -1 at j = 2 and j = 3 (beside the jump), the unlimited -1/2 at j = 4." }
+      },
+      "equations": [
+        { "lhs": "dhdx", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "x" } },
+        { "lhs": "dhdy", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "y" } }
+      ],
+      "tests": [
+        {
+          "id": "limited_slope",
+          "description": "Instant gate for the jump field, where the Lin-1994 limiter STRICTLY cuts the centered estimate. Zonal (any interior j, pinned at j = 3; IdxT = 1/4): cell 2 reads [0, 1, 10] (slp_L = 1, slp_R = 9, slp_C = 5, limit 2*min(1 - 0, 10 - 1) = 2 < 5) so dhdx = 2/4 = 0.5, not the centered 5/4; cell 3 reads [1, 10, 11] (slp_L = 9, slp_R = 1, slp_C = 5, limit 2*min(9, 1) = 2) so dhdx = 0.5; cell 4 reads [10, 11, 12] (slp_C = 1, limit 2, uncut) so dhdx = 0.25. Meridional (pinned at i = 3; IdyT = 1/2): the falling stencils [10, 9, 0], [9, 0, -1], [0, -1, -2] give slp_C = -5, -5, -1, limits 2, 2, 2, so the SIGN-restored slopes are -2, -2, -1 and dhdy = -1.0, -1.0, -0.5.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "tolerance": { "rel": 1e-12 },
+          "assertions": [
+            { "variable": "dhdx", "time": 0.0, "expected": 0.5, "coords": { "i": 2, "j": 3 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.5, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.25, "coords": { "i": 4, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": -1.0, "coords": { "i": 3, "j": 2 } },
+            { "variable": "dhdy", "time": 0.0, "expected": -1.0, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": -0.5, "coords": { "i": 3, "j": 4 } }
+          ]
+        }
+      ]
+    },
+    "MaskedFace": {
+      "operator_imports": [
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_x.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_plm_slope_y.esm", "bindings": { "N_I": "N_I", "N_J": "N_J" } }
+      ],
+      "variables": {
+        "ssh": {
+          "type": "parameter", "units": "m", "shape": ["i", "j"],
+          "description": "The linear surface height ssh = i + j (rows are i), [m]",
+          "default": [
+            [2.0, 3.0, 4.0, 5.0, 6.0],
+            [3.0, 4.0, 5.0, 6.0, 7.0],
+            [4.0, 5.0, 6.0, 7.0, 8.0],
+            [5.0, 6.0, 7.0, 8.0, 9.0],
+            [6.0, 7.0, 8.0, 9.0, 10.0]
+          ]
+        },
+        "mask": {
+          "type": "parameter", "units": "1", "shape": ["i", "j"],
+          "description": "The 0/1 ocean-cell indicator with column i = 4 land (rows are i), [-]",
+          "default": [
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        "IdxT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse zonal cell spacing 1/2, [1/m]" },
+        "IdyT": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.5, "description": "The inverse meridional cell spacing 1/2, [1/m]" },
+        "mask2dCu": {
+          "type": "parameter", "units": "1", "shape": ["i", "j"],
+          "description": "The C-grid east-face (u-point) mask CONSISTENT with mask, as MOM6 derives it: mask2dCu(i,j) = mask(i,j) * mask(i+1,j), so the faces on both sides of land column 4 (i = 3, 4) are closed, and the east wall face i = 5 is closed (rows are i), [-]",
+          "default": [
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0]
+          ]
+        },
+        "mask2dCv": {
+          "type": "parameter", "units": "1", "shape": ["i", "j"],
+          "description": "The C-grid north-face (v-point) mask CONSISTENT with mask: mask2dCv(i,j) = mask(i,j) * mask(i,j+1), so every face of land column 4 and the north wall face j = 5 are closed (rows are i), [-]",
+          "default": [
+            [1.0, 1.0, 1.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0, 1.0, 0.0]
+          ]
+        },
+        "dhdx": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered zonal slope: 0 at the land cells (4,j) and at their west neighbours (3,j) (closed east face, PCM gate), 1/2 at the unaffected cells (2,j)." },
+        "dhdy": { "type": "unknown", "units": "1", "shape": ["i", "j"], "description": "The lowered meridional slope: 0 at the land cells (4,j) only; the ocean columns keep the linear value 1/2." }
+      },
+      "equations": [
+        { "lhs": "dhdx", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "x" } },
+        { "lhs": "dhdy", "rhs": { "op": "partial", "args": ["ssh"], "wrt": "y" } }
+      ],
+      "tests": [
+        {
+          "id": "masked_face",
+          "description": "Instant gate for the masked field: the cell mask zeroes dhdx(4,j) and dhdy(4,j) outright; the closed east face mask2dCu(3,j) zeroes slp_R of ocean cell 3, whose slp_L * slp_R = 0 then closes the PCM gate, so dhdx(3,j) = 0, while its meridional faces mask2dCv(3,j-1), mask2dCv(3,j) are open and dhdy(3,j) keeps the linear value 1/2; cell 2 has every face open and keeps dhdx = dhdy = 1/2.",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "tolerance": { "rel": 1e-12 },
+          "assertions": [
+            { "variable": "dhdx", "time": 0.0, "expected": 0.0, "coords": { "i": 4, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.0, "coords": { "i": 4, "j": 3 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.5, "coords": { "i": 3, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.5, "coords": { "i": 3, "j": 4 } },
+            { "variable": "dhdx", "time": 0.0, "expected": 0.5, "coords": { "i": 2, "j": 3 } },
+            { "variable": "dhdy", "time": 0.0, "expected": 0.5, "coords": { "i": 2, "j": 3 } }
+          ]
+        }
+      ]
     }
-   ],
-   "variables": {
-    "ssh": {
-     "type": "parameter",
-     "units": "m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The linear surface height ssh = i + j, [m]",
-     "default": [
-      [
-       2.0,
-       3.0,
-       4.0,
-       5.0,
-       6.0
-      ],
-      [
-       3.0,
-       4.0,
-       5.0,
-       6.0,
-       7.0
-      ],
-      [
-       4.0,
-       5.0,
-       6.0,
-       7.0,
-       8.0
-      ],
-      [
-       5.0,
-       6.0,
-       7.0,
-       8.0,
-       9.0
-      ],
-      [
-       6.0,
-       7.0,
-       8.0,
-       9.0,
-       10.0
-      ]
-     ]
-    },
-    "maskT": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The cell mask with column 3 closed (cells (3,j) are land), [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       0.0,
-       0.0,
-       0.0,
-       0.0,
-       0.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "idxT": {
-     "type": "parameter",
-     "units": "1/m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The inverse zonal cell spacing 1/2, [1/m]",
-     "default": [
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ]
-     ]
-    },
-    "idyT": {
-     "type": "parameter",
-     "units": "1/m",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The inverse meridional cell spacing 1/2, [1/m]",
-     "default": [
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ],
-      [
-       0.5,
-       0.5,
-       0.5,
-       0.5,
-       0.5
-      ]
-     ]
-    },
-    "mcu": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The C-grid east-face u-mask with the east faces of column 3 closed (mcu(3,j) = 0, the face between cells 3 and 4), [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       0.0,
-       0.0,
-       0.0,
-       0.0,
-       0.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "mcv": {
-     "type": "parameter",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The C-grid north-face v-mask, all faces open, [-]",
-     "default": [
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ],
-      [
-       1.0,
-       1.0,
-       1.0,
-       1.0,
-       1.0
-      ]
-     ]
-    },
-    "dhdx": {
-     "type": "unknown",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The lowered zonal slope: 0 at the closed-mask cells (3,j) and at (4,j) (the closed multiplier face mcu(3,j) zeroes slp_L there and the PCM gate closes), 1/2 at the unaffected cells (2,j)."
-    },
-    "dhdy": {
-     "type": "unknown",
-     "units": "1",
-     "shape": [
-      "i",
-      "j"
-     ],
-     "description": "The lowered meridional slope: 0 at the closed-mask cells (3,j) only; the meridional faces are all open, so (4,j) keeps the linear value 1/2."
-    }
-   },
-   "equations": [
-    {
-     "lhs": "dhdx",
-     "rhs": {
-      "op": "partial",
-      "args": [
-       "ssh"
-      ],
-      "wrt": "x"
-     }
-    },
-    {
-     "lhs": "dhdy",
-     "rhs": {
-      "op": "partial",
-      "args": [
-       "ssh"
-      ],
-      "wrt": "y"
-     }
-    }
-   ],
-   "tests": [
-    {
-     "id": "masked_face",
-     "description": "Instant gate for the masked field: the closed cell mask zeroes dhdx(3,j) and dhdy(3,j) outright; the closed multiplier face mcu(3,j) zeroes slp_R of cell 3 (already closed) and slp_L of cell 4, whose slp_L * slp_R = 0 then closes the PCM gate, so dhdx(4,j) = 0 too, while dhdy(4,j) keeps the linear value 1/2 (meridional faces open); the unaffected cell (2,j) keeps dhdx = dhdy = 1/2.",
-     "time_span": {
-      "start": 0.0,
-      "end": 0.0
-     },
-     "tolerance": {
-      "rel": 1e-12
-     },
-     "assertions": [
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 3,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 3,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.0,
-       "coords": {
-        "i": 4,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 4,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdx",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 2,
-        "j": 3
-       }
-      },
-      {
-       "variable": "dhdy",
-       "time": 0.0,
-       "expected": 0.5,
-       "coords": {
-        "i": 2,
-        "j": 3
-       }
-      }
-     ]
-    }
-   ]
   }
- }
 }
