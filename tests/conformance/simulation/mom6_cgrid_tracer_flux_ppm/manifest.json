@@ -1,0 +1,34 @@
+{
+  "category": "simulation",
+  "version": "1.0",
+  "case": "mom6_cgrid_tracer_flux_ppm",
+  "description": "Numeric conformance gate for the mom6_cgrid tracer PPM:H3 flux rule pair (esm 2.6.0, defined-operator form: the rules apply the one oriented law mom6_ppm_tracer_upwind_flux over the mom6_ppm_h3_edge / mom6_ppm_h3_raw_edge / mom6_ppm_h3_cw84_edge / mom6_ppm_h3_cw84_branch stencils): run the inline esm-spec 6.6 test of problems/mom6_cgrid_tracer_flux_ppm.esm (model Mom6CgridTracerFluxPpm, test tracer_flux_numeric) at the tiny grid N_I = N_J = 7, N_K = 1 through the Julia simulation pathway. The 15 instant assertions (time span 0 to 0) pin the rule-lowered zonal/meridional tracer face fluxes (advect_x/advect_y, MOM_tracer_advect.F90:633-664/666-695, with the Huynh H3 reconstruction, the PCM replacement at local extrema and masked cells, and the CW84 curvature fix of the F90:589-618 lines), the C-grid face-flux divergences, and the explicit zero-flux east/north wall regions against the MOM6 laws evaluated by the independent Python transcription of the EqESM dump extractor (validated against the instrumented Fortran at rel 1e-12), at rel 1e-11. The hand-chosen state exercises every flux-law branch at once, one numeric pin per limiter branch: uhh_E > 0 with plain H3 edges at (3,3), uhh_E < 0 with the PCM-extremum upwind at (4,4), uhh_E > 0 with the masked cell (2,4) in the monotone upwind stencil (2.2, 2.4, 2.5) at (3,4), so only the mask fires PCM (unmasked H3 would give 1.21875), vhh_N < 0 at (3,3), vhh_N > 0 with the CW84 right-edge fix at (3,5), vhh_N > 0 with the CW84 left-edge fix at (4,6), the uhh == 0 branch at (2,2), the four clamped domain-edge faces (1,2)/(6,5) (ft_x, u > 0 at i = 1 and u < 0 at i = N_I-1) and (5,1)/(5,6) (ft_y, v > 0 at j = 1 and v < 0 at j = N_J-1), and the east/north walls at (7,4)/(4,7). Complementing the AST fixture tests/conformance/ast/mom6_cgrid_tracer_flux (which pins the byte-identical post-lowering expansion of the same tracer rules), this case evaluates the lowered operators NUMERICALLY, so a rule change that perturbs the arithmetic is caught against an independent oracle rather than only as a byte drift. The grid metaparameters arrive through the manifest's bindings entry, honored by the Julia runner via load_path(...; metaparameters=bindings) (the other bindings' simulation runners do not read it and are excluded below).",
+  "problem": "../../../../problems/mom6_cgrid_tracer_flux_ppm.esm",
+  "model": "Mom6CgridTracerFluxPpm",
+  "tests": [
+    "tracer_flux_numeric"
+  ],
+  "bindings": {
+    "N_I": 7,
+    "N_J": 7,
+    "N_K": 1
+  },
+  "reference_binding": "julia",
+  "bindings_required": [
+    "julia"
+  ],
+  "scope_excluded": {
+    "python": "python simulation runner does not read the manifest bindings entry yet (no metaparameter rebinding for simulation cases); add parity when it does",
+    "rust": "rust simulation runner does not read the manifest bindings entry yet (no metaparameter rebinding for simulation cases); add parity when it does",
+    "go": "rewrite-only port; no makearray lowering / simulator",
+    "typescript": "rewrite-only port; no makearray lowering / simulator"
+  },
+  "integrators": {
+    "julia": {
+      "algorithm": "Tsit5",
+      "reltol": 1e-10,
+      "abstol": 1e-12
+    }
+  },
+  "status": "active"
+}

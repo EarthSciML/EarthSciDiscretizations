@@ -1,0 +1,84 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "mom6_ppm_tracer_upwind_flux",
+  "description": "The MOM6 PPM:H3 tracer flux through a face from its UPWIND cell's 3-cell tracer stencil, ONE law for both flow directions, parameterized by orientation: T_0 is the upwind cell, T_face its neighbour across the face being fluxed and T_back its neighbour on the far side. For u > 0 the upwind cell lies on the minus side of the face, so (T_back, T_0, T_face) = (T(i-1), T(i), T(i+1)) and the face edge is the cell's RIGHT edge aR (advect_x, MOM_tracer_advect.F90:637-644: flux = uhh*(aR(i) + CFL*(0.5*(aL(i) - aR(i)) + curv_3(i)*(CFL - 1.5)))); for u < 0 it lies on the plus side, so (T_back, T_0, T_face) = (T(i+2), T(i+1), T(i)) and the face edge is the LEFT edge aL (F90:645-652: flux = uhh*(aL(i+1) + CFL*(0.5*(aR(i+1) - aL(i+1)) + curv_3(i+1)*(CFL - 1.5)))). The law is mom6_ppm_face_integral bound with (dy, dt, I_dx) = (1, 1, 1/hprev), h_0 = T_0, and the two final edges of mom6_ppm_h3_edge: the face edge h_face = edge(T_opposite = T_back, T_same = T_face) and the back edge h_back = edge(T_opposite = T_face, T_same = T_back); the integral's built-in curvature (h_face + h_back - 2*h_0) is exactly -a6/3 of the Fortran's a6 = 6*Tc - 3*(aR + aL). CFL = |u|/hprev, the mass-flux Courant number of the already-limited continuity transport uhh over the upwind cell's pass-entry volume hprev, WITHOUT an h_neglect regularization of the denominator (unlike the continuity solver's thickness CFL): MOM6 never pairs hprev = 0 with a nonzero uhh at this line (the tracer pass limits the transport by the upwind cell's remaining volume, and land cells carry no transport), so the law does not guard the division and a caller must not pass hprev = 0 with u != 0. mskr is the upwind cell's face mask product (see mom6_ppm_h3_edge), formed once by the rule. Pure scalar algebra, [m3 conc per step].",
+  "license": "MIT",
+  "tags": [
+   "esd:stencil",
+   "family:mom6_cgrid",
+   "grid:mom6_cgrid",
+   "op:advection"
+  ],
+  "references": [
+   {
+    "citation": "Colella, P., & Woodward, P. R. (1984). The Piecewise Parabolic Method (PPM) for gas-dynamical simulations. Journal of Computational Physics, 54(1), 174-201.",
+    "doi": "10.1016/0021-9991(84)90143-8"
+   },
+   {
+    "citation": "Huynh, H. T. (1995). Schemes and constraints for advection. In Proceedings of the 15th International Conference on Numerical Methods in Fluid Dynamics (Lecture Notes in Physics, vol 453), pp. 498-503."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "./mom6_ppm_h3_edge.esm"
+  },
+  {
+   "ref": "./mom6_ppm_face_integral.esm"
+  }
+ ],
+ "operators": {
+  "mom6_ppm_tracer_upwind_flux": {
+   "params": [
+    "u",
+    "hprev",
+    "T_back",
+    "T_0",
+    "T_face",
+    "mskr"
+   ],
+   "description": "The PPM:H3 tracer flux through a face from its upwind cell's oriented 3-cell stencil (MOM_tracer_advect.F90:637-652)",
+   "body": {
+    "op": "apply_operator",
+    "args": [],
+    "name": "mom6_ppm_face_integral",
+    "bindings": {
+     "u": "u",
+     "dt": 1.0,
+     "dy": 1.0,
+     "I_dx": {
+      "op": "/",
+      "args": [
+       1.0,
+       "hprev"
+      ]
+     },
+     "h_face": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "mom6_ppm_h3_edge",
+      "bindings": {
+       "T_opposite": "T_back",
+       "T_center": "T_0",
+       "T_same": "T_face",
+       "mskr": "mskr"
+      }
+     },
+     "h_back": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "mom6_ppm_h3_edge",
+      "bindings": {
+       "T_opposite": "T_face",
+       "T_center": "T_0",
+       "T_same": "T_back",
+       "mskr": "mskr"
+      }
+     },
+     "h_0": "T_0"
+    }
+   }
+  }
+ }
+}

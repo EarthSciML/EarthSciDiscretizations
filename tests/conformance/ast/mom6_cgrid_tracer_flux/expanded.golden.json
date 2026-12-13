@@ -1,0 +1,1742 @@
+{
+  "esm": "2.6.0",
+  "index_sets": {
+    "i": {
+      "kind": "interval",
+      "size": 8
+    },
+    "j": {
+      "kind": "interval",
+      "size": 8
+    },
+    "k": {
+      "kind": "interval",
+      "size": 2
+    }
+  },
+  "metadata": {
+    "description": "AST-expansion conformance fixture for the mom6_cgrid tracer PPM:H3 flux rule pair (grids/mom6_cgrid/rules/mom6_cgrid_tracer_flux_x/y.esm) and the shared C-grid divergences (mom6_cgrid_div_x/y.esm) at N_I = N_J = 6, N_K = 1: the same four equations as problems/mom6_cgrid_tracer_flux_ppm.esm — the zonal and meridional tracer face fluxes ft_x = mom6_cgrid_tracer_flux_x(T, uhh_E, hprev, mask) and ft_y = mom6_cgrid_tracer_flux_y(T, vhh_N, hprev, mask) (advect_x/advect_y, MOM_tracer_advect.F90:633-664 / 666-695, the sign of the mass flux selecting the upwind cell and the one oriented stencil law mom6_ppm_tracer_upwind_flux applied to its (T_back, T_0, T_face) stencil), and the face-flux divergences div_ftx = D(ft_x, x) and div_fty = D(ft_y, y). Forces expansion of the flux rules' 2-region makearrays (interior faces plus the zero-flux east/north wall faces) with the clamped index expressions max(1, i-1), min(N_I, i+1), min(N_I, i+2) (and their j mirrors), and of the divergence rules' makearrays; every apply_operator reference of the stencil laws (mom6_ppm_tracer_upwind_flux, mom6_ppm_h3_edge, mom6_ppm_h3_raw_edge, mom6_ppm_h3_cw84_edge, mom6_ppm_h3_cw84_branch, mom6_ppm_face_integral) must resolve, and the lowered AST must carry zero unlowered rewrite-target ops and zero surviving metaparameter names (N_I/N_J/N_K bound to 6/6/1 at the grid import edge). The numeric comparison against the MOM6 laws lives in tests/conformance/simulation/mom6_cgrid_tracer_flux_ppm; this fixture pins the byte-identical post-lowering AST.",
+    "license": "MIT",
+    "name": "mom6_cgrid_tracer_flux_ast_fixture",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:mom6_cgrid",
+      "rule:mom6_cgrid_tracer_flux_x",
+      "rule:mom6_cgrid_tracer_flux_y",
+      "rule:mom6_cgrid_div_x",
+      "rule:mom6_cgrid_div_y"
+    ]
+  },
+  "models": {
+    "Mom6CgridTracerFluxAst": {
+      "equations": [
+        {
+          "lhs": "ft_x",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "T": "T",
+              "hprev": "hprev",
+              "mask": "mask",
+              "uhh_E": "uhh_E"
+            },
+            "name": "mom6_cgrid_tracer_flux_x",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "ft_y",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "T": "T",
+              "hprev": "hprev",
+              "mask": "mask",
+              "vhh_N": "vhh_N"
+            },
+            "name": "mom6_cgrid_tracer_flux_y",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "div_ftx",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "uh": "ft_x"
+            },
+            "name": "mom6_cgrid_div_x",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "div_fty",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "vh": "ft_y"
+            },
+            "name": "mom6_cgrid_div_y",
+            "op": "apply_operator"
+          }
+        }
+      ],
+      "operators": {
+        "mom6_adcroft_reciprocal": {
+          "body": {
+            "args": [
+              {
+                "args": [
+                  "x",
+                  0
+                ],
+                "op": "=="
+              },
+              0,
+              {
+                "args": [
+                  1,
+                  "x"
+                ],
+                "op": "/"
+              }
+            ],
+            "op": "ifelse"
+          },
+          "defines": "mom6_adcroft_reciprocal",
+          "description": "The guarded reciprocal of the MOM6 grid metrics (Adcroft_reciprocal, MOM_grid_initialize.F90:1173-1179): 1/x, or exactly 0.0 when x == 0.0. The grid's metrics are derived with it at MOM_grid.F90:420-424 (IdxT = 1/dxT, IdyT = 1/dyT, IareaT = 1/areaT); a consumer holding the positive metric lengths applies this template to each to obtain the free-name reciprocals (the dump supplies the reciprocals directly, so the traced stage-2 model binds them rather than deriving).",
+          "params": [
+            "x"
+          ]
+        },
+        "mom6_cgrid_div_x": {
+          "__esm_fixed_units": {
+            "args": [
+              "uh",
+              "x"
+            ],
+            "op": "/"
+          },
+          "body": {
+            "args": [],
+            "op": "makearray",
+            "regions": [
+              [
+                [
+                  2,
+                  8
+                ],
+                [
+                  1,
+                  8
+                ],
+                [
+                  1,
+                  2
+                ]
+              ],
+              [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  8
+                ],
+                [
+                  1,
+                  2
+                ]
+              ]
+            ],
+            "values": [
+              {
+                "args": [
+                  "uh",
+                  "IareaT"
+                ],
+                "expr": {
+                  "args": [
+                    {
+                      "args": [
+                        "IareaT",
+                        "i",
+                        "j"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "uh",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        {
+                          "args": [
+                            "uh",
+                            {
+                              "args": [
+                                "i",
+                                1
+                              ],
+                              "op": "-"
+                            },
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        }
+                      ],
+                      "op": "-"
+                    }
+                  ],
+                  "op": "*"
+                },
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "ranges": {
+                  "i": [
+                    2,
+                    8
+                  ],
+                  "j": [
+                    1,
+                    8
+                  ],
+                  "k": [
+                    1,
+                    2
+                  ]
+                }
+              },
+              {
+                "args": [
+                  "uh",
+                  "IareaT"
+                ],
+                "expr": {
+                  "args": [
+                    {
+                      "args": [
+                        "IareaT",
+                        "i",
+                        "j"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        "uh",
+                        "i",
+                        "j",
+                        "k"
+                      ],
+                      "op": "index"
+                    }
+                  ],
+                  "op": "*"
+                },
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "ranges": {
+                  "i": [
+                    1,
+                    1
+                  ],
+                  "j": [
+                    1,
+                    8
+                  ],
+                  "k": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            ]
+          },
+          "defines": "partial",
+          "params": [
+            "uh"
+          ],
+          "reference_only": true
+        },
+        "mom6_cgrid_div_y": {
+          "__esm_fixed_units": {
+            "args": [
+              "vh",
+              "y"
+            ],
+            "op": "/"
+          },
+          "body": {
+            "args": [],
+            "op": "makearray",
+            "regions": [
+              [
+                [
+                  1,
+                  8
+                ],
+                [
+                  2,
+                  8
+                ],
+                [
+                  1,
+                  2
+                ]
+              ],
+              [
+                [
+                  1,
+                  8
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  2
+                ]
+              ]
+            ],
+            "values": [
+              {
+                "args": [
+                  "vh",
+                  "IareaT"
+                ],
+                "expr": {
+                  "args": [
+                    {
+                      "args": [
+                        "IareaT",
+                        "i",
+                        "j"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "vh",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        {
+                          "args": [
+                            "vh",
+                            "i",
+                            {
+                              "args": [
+                                "j",
+                                1
+                              ],
+                              "op": "-"
+                            },
+                            "k"
+                          ],
+                          "op": "index"
+                        }
+                      ],
+                      "op": "-"
+                    }
+                  ],
+                  "op": "*"
+                },
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "ranges": {
+                  "i": [
+                    1,
+                    8
+                  ],
+                  "j": [
+                    2,
+                    8
+                  ],
+                  "k": [
+                    1,
+                    2
+                  ]
+                }
+              },
+              {
+                "args": [
+                  "vh",
+                  "IareaT"
+                ],
+                "expr": {
+                  "args": [
+                    {
+                      "args": [
+                        "IareaT",
+                        "i",
+                        "j"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        "vh",
+                        "i",
+                        "j",
+                        "k"
+                      ],
+                      "op": "index"
+                    }
+                  ],
+                  "op": "*"
+                },
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "ranges": {
+                  "i": [
+                    1,
+                    8
+                  ],
+                  "j": [
+                    1,
+                    1
+                  ],
+                  "k": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            ]
+          },
+          "defines": "partial",
+          "params": [
+            "vh"
+          ],
+          "reference_only": true
+        },
+        "mom6_cgrid_tracer_flux_x": {
+          "body": {
+            "args": [],
+            "op": "makearray",
+            "regions": [
+              [
+                [
+                  1,
+                  7
+                ],
+                [
+                  1,
+                  8
+                ],
+                [
+                  1,
+                  2
+                ]
+              ],
+              [
+                [
+                  8,
+                  8
+                ],
+                [
+                  1,
+                  8
+                ],
+                [
+                  1,
+                  2
+                ]
+              ]
+            ],
+            "values": [
+              {
+                "args": [
+                  "T",
+                  "uhh_E",
+                  "hprev",
+                  "mask"
+                ],
+                "expr": {
+                  "args": [
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "uhh_E",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        0
+                      ],
+                      "op": ">"
+                    },
+                    {
+                      "args": [],
+                      "bindings": {
+                        "T_0": {
+                          "args": [
+                            "T",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "T_back": {
+                          "args": [
+                            "T",
+                            {
+                              "args": [
+                                1,
+                                {
+                                  "args": [
+                                    "i",
+                                    1
+                                  ],
+                                  "op": "-"
+                                }
+                              ],
+                              "op": "max"
+                            },
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "T_face": {
+                          "args": [
+                            "T",
+                            {
+                              "args": [
+                                8,
+                                {
+                                  "args": [
+                                    "i",
+                                    1
+                                  ],
+                                  "op": "+"
+                                }
+                              ],
+                              "op": "min"
+                            },
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "hprev": {
+                          "args": [
+                            "hprev",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "mskr": {
+                          "args": [
+                            {
+                              "args": [
+                                "mask",
+                                {
+                                  "args": [
+                                    1,
+                                    {
+                                      "args": [
+                                        "i",
+                                        1
+                                      ],
+                                      "op": "-"
+                                    }
+                                  ],
+                                  "op": "max"
+                                },
+                                "j"
+                              ],
+                              "op": "index"
+                            },
+                            {
+                              "args": [
+                                {
+                                  "args": [
+                                    "mask",
+                                    "i",
+                                    "j"
+                                  ],
+                                  "op": "index"
+                                },
+                                {
+                                  "args": [
+                                    "mask",
+                                    {
+                                      "args": [
+                                        8,
+                                        {
+                                          "args": [
+                                            "i",
+                                            1
+                                          ],
+                                          "op": "+"
+                                        }
+                                      ],
+                                      "op": "min"
+                                    },
+                                    "j"
+                                  ],
+                                  "op": "index"
+                                }
+                              ],
+                              "op": "*"
+                            }
+                          ],
+                          "op": "*"
+                        },
+                        "u": {
+                          "args": [
+                            "uhh_E",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        }
+                      },
+                      "name": "mom6_ppm_tracer_upwind_flux",
+                      "op": "apply_operator"
+                    },
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            {
+                              "args": [
+                                "uhh_E",
+                                "i",
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            0
+                          ],
+                          "op": "<"
+                        },
+                        {
+                          "args": [],
+                          "bindings": {
+                            "T_0": {
+                              "args": [
+                                "T",
+                                {
+                                  "args": [
+                                    "i",
+                                    1
+                                  ],
+                                  "op": "+"
+                                },
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "T_back": {
+                              "args": [
+                                "T",
+                                {
+                                  "args": [
+                                    8,
+                                    {
+                                      "args": [
+                                        "i",
+                                        2
+                                      ],
+                                      "op": "+"
+                                    }
+                                  ],
+                                  "op": "min"
+                                },
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "T_face": {
+                              "args": [
+                                "T",
+                                "i",
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "hprev": {
+                              "args": [
+                                "hprev",
+                                {
+                                  "args": [
+                                    "i",
+                                    1
+                                  ],
+                                  "op": "+"
+                                },
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "mskr": {
+                              "args": [
+                                {
+                                  "args": [
+                                    "mask",
+                                    {
+                                      "args": [
+                                        8,
+                                        {
+                                          "args": [
+                                            "i",
+                                            2
+                                          ],
+                                          "op": "+"
+                                        }
+                                      ],
+                                      "op": "min"
+                                    },
+                                    "j"
+                                  ],
+                                  "op": "index"
+                                },
+                                {
+                                  "args": [
+                                    {
+                                      "args": [
+                                        "mask",
+                                        {
+                                          "args": [
+                                            "i",
+                                            1
+                                          ],
+                                          "op": "+"
+                                        },
+                                        "j"
+                                      ],
+                                      "op": "index"
+                                    },
+                                    {
+                                      "args": [
+                                        "mask",
+                                        "i",
+                                        "j"
+                                      ],
+                                      "op": "index"
+                                    }
+                                  ],
+                                  "op": "*"
+                                }
+                              ],
+                              "op": "*"
+                            },
+                            "u": {
+                              "args": [
+                                "uhh_E",
+                                "i",
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            }
+                          },
+                          "name": "mom6_ppm_tracer_upwind_flux",
+                          "op": "apply_operator"
+                        },
+                        0
+                      ],
+                      "op": "ifelse"
+                    }
+                  ],
+                  "op": "ifelse"
+                },
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "ranges": {
+                  "i": [
+                    1,
+                    7
+                  ],
+                  "j": [
+                    1,
+                    8
+                  ],
+                  "k": [
+                    1,
+                    2
+                  ]
+                }
+              },
+              0
+            ]
+          },
+          "defines": "mom6_cgrid_tracer_flux_x",
+          "params": [
+            "T",
+            "uhh_E",
+            "hprev",
+            "mask"
+          ],
+          "reference_only": true
+        },
+        "mom6_cgrid_tracer_flux_y": {
+          "body": {
+            "args": [],
+            "op": "makearray",
+            "regions": [
+              [
+                [
+                  1,
+                  8
+                ],
+                [
+                  1,
+                  7
+                ],
+                [
+                  1,
+                  2
+                ]
+              ],
+              [
+                [
+                  1,
+                  8
+                ],
+                [
+                  8,
+                  8
+                ],
+                [
+                  1,
+                  2
+                ]
+              ]
+            ],
+            "values": [
+              {
+                "args": [
+                  "T",
+                  "vhh_N",
+                  "hprev",
+                  "mask"
+                ],
+                "expr": {
+                  "args": [
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "vhh_N",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        0
+                      ],
+                      "op": ">"
+                    },
+                    {
+                      "args": [],
+                      "bindings": {
+                        "T_0": {
+                          "args": [
+                            "T",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "T_back": {
+                          "args": [
+                            "T",
+                            "i",
+                            {
+                              "args": [
+                                1,
+                                {
+                                  "args": [
+                                    "j",
+                                    1
+                                  ],
+                                  "op": "-"
+                                }
+                              ],
+                              "op": "max"
+                            },
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "T_face": {
+                          "args": [
+                            "T",
+                            "i",
+                            {
+                              "args": [
+                                8,
+                                {
+                                  "args": [
+                                    "j",
+                                    1
+                                  ],
+                                  "op": "+"
+                                }
+                              ],
+                              "op": "min"
+                            },
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "hprev": {
+                          "args": [
+                            "hprev",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        },
+                        "mskr": {
+                          "args": [
+                            {
+                              "args": [
+                                "mask",
+                                "i",
+                                {
+                                  "args": [
+                                    1,
+                                    {
+                                      "args": [
+                                        "j",
+                                        1
+                                      ],
+                                      "op": "-"
+                                    }
+                                  ],
+                                  "op": "max"
+                                }
+                              ],
+                              "op": "index"
+                            },
+                            {
+                              "args": [
+                                {
+                                  "args": [
+                                    "mask",
+                                    "i",
+                                    "j"
+                                  ],
+                                  "op": "index"
+                                },
+                                {
+                                  "args": [
+                                    "mask",
+                                    "i",
+                                    {
+                                      "args": [
+                                        8,
+                                        {
+                                          "args": [
+                                            "j",
+                                            1
+                                          ],
+                                          "op": "+"
+                                        }
+                                      ],
+                                      "op": "min"
+                                    }
+                                  ],
+                                  "op": "index"
+                                }
+                              ],
+                              "op": "*"
+                            }
+                          ],
+                          "op": "*"
+                        },
+                        "u": {
+                          "args": [
+                            "vhh_N",
+                            "i",
+                            "j",
+                            "k"
+                          ],
+                          "op": "index"
+                        }
+                      },
+                      "name": "mom6_ppm_tracer_upwind_flux",
+                      "op": "apply_operator"
+                    },
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            {
+                              "args": [
+                                "vhh_N",
+                                "i",
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            0
+                          ],
+                          "op": "<"
+                        },
+                        {
+                          "args": [],
+                          "bindings": {
+                            "T_0": {
+                              "args": [
+                                "T",
+                                "i",
+                                {
+                                  "args": [
+                                    "j",
+                                    1
+                                  ],
+                                  "op": "+"
+                                },
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "T_back": {
+                              "args": [
+                                "T",
+                                "i",
+                                {
+                                  "args": [
+                                    8,
+                                    {
+                                      "args": [
+                                        "j",
+                                        2
+                                      ],
+                                      "op": "+"
+                                    }
+                                  ],
+                                  "op": "min"
+                                },
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "T_face": {
+                              "args": [
+                                "T",
+                                "i",
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "hprev": {
+                              "args": [
+                                "hprev",
+                                "i",
+                                {
+                                  "args": [
+                                    "j",
+                                    1
+                                  ],
+                                  "op": "+"
+                                },
+                                "k"
+                              ],
+                              "op": "index"
+                            },
+                            "mskr": {
+                              "args": [
+                                {
+                                  "args": [
+                                    "mask",
+                                    "i",
+                                    {
+                                      "args": [
+                                        8,
+                                        {
+                                          "args": [
+                                            "j",
+                                            2
+                                          ],
+                                          "op": "+"
+                                        }
+                                      ],
+                                      "op": "min"
+                                    }
+                                  ],
+                                  "op": "index"
+                                },
+                                {
+                                  "args": [
+                                    {
+                                      "args": [
+                                        "mask",
+                                        "i",
+                                        {
+                                          "args": [
+                                            "j",
+                                            1
+                                          ],
+                                          "op": "+"
+                                        }
+                                      ],
+                                      "op": "index"
+                                    },
+                                    {
+                                      "args": [
+                                        "mask",
+                                        "i",
+                                        "j"
+                                      ],
+                                      "op": "index"
+                                    }
+                                  ],
+                                  "op": "*"
+                                }
+                              ],
+                              "op": "*"
+                            },
+                            "u": {
+                              "args": [
+                                "vhh_N",
+                                "i",
+                                "j",
+                                "k"
+                              ],
+                              "op": "index"
+                            }
+                          },
+                          "name": "mom6_ppm_tracer_upwind_flux",
+                          "op": "apply_operator"
+                        },
+                        0
+                      ],
+                      "op": "ifelse"
+                    }
+                  ],
+                  "op": "ifelse"
+                },
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "ranges": {
+                  "i": [
+                    1,
+                    8
+                  ],
+                  "j": [
+                    1,
+                    7
+                  ],
+                  "k": [
+                    1,
+                    2
+                  ]
+                }
+              },
+              0
+            ]
+          },
+          "defines": "mom6_cgrid_tracer_flux_y",
+          "params": [
+            "T",
+            "vhh_N",
+            "hprev",
+            "mask"
+          ],
+          "reference_only": true
+        },
+        "mom6_ppm_face_integral": {
+          "body": {
+            "args": [
+              {
+                "args": [
+                  "u",
+                  0
+                ],
+                "op": "=="
+              },
+              0,
+              {
+                "args": [
+                  "dy",
+                  {
+                    "args": [
+                      "u",
+                      {
+                        "args": [
+                          "h_face",
+                          {
+                            "args": [
+                              {
+                                "args": [
+                                  {
+                                    "args": [
+                                      "u"
+                                    ],
+                                    "op": "abs"
+                                  },
+                                  {
+                                    "args": [
+                                      "dt",
+                                      "I_dx"
+                                    ],
+                                    "op": "*"
+                                  }
+                                ],
+                                "op": "*"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "args": [
+                                      0.5,
+                                      {
+                                        "args": [
+                                          "h_back",
+                                          "h_face"
+                                        ],
+                                        "op": "-"
+                                      }
+                                    ],
+                                    "op": "*"
+                                  },
+                                  {
+                                    "args": [
+                                      {
+                                        "args": [
+                                          {
+                                            "args": [
+                                              "h_face",
+                                              "h_back"
+                                            ],
+                                            "op": "+"
+                                          },
+                                          {
+                                            "args": [
+                                              2,
+                                              "h_0"
+                                            ],
+                                            "op": "*"
+                                          }
+                                        ],
+                                        "op": "-"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "args": [
+                                              {
+                                                "args": [
+                                                  "u"
+                                                ],
+                                                "op": "abs"
+                                              },
+                                              {
+                                                "args": [
+                                                  "dt",
+                                                  "I_dx"
+                                                ],
+                                                "op": "*"
+                                              }
+                                            ],
+                                            "op": "*"
+                                          },
+                                          1.5
+                                        ],
+                                        "op": "-"
+                                      }
+                                    ],
+                                    "op": "*"
+                                  }
+                                ],
+                                "op": "+"
+                              }
+                            ],
+                            "op": "*"
+                          }
+                        ],
+                        "op": "+"
+                      }
+                    ],
+                    "op": "*"
+                  }
+                ],
+                "op": "*"
+              }
+            ],
+            "op": "ifelse"
+          },
+          "defines": "mom6_ppm_face_integral",
+          "description": "The MOM6 PPM layer-flux integral at one face (MOM_continuity_PPM.F90:933-956)",
+          "params": [
+            "u",
+            "dt",
+            "dy",
+            "I_dx",
+            "h_face",
+            "h_back",
+            "h_0"
+          ]
+        },
+        "mom6_ppm_h3_cw84_branch": {
+          "body": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "args": [
+                      "dA",
+                      {
+                        "args": [
+                          "T_center",
+                          {
+                            "args": [
+                              0.5,
+                              {
+                                "args": [
+                                  "a_self",
+                                  "a_other"
+                                ],
+                                "op": "+"
+                              }
+                            ],
+                            "op": "*"
+                          }
+                        ],
+                        "op": "-"
+                      }
+                    ],
+                    "op": "*"
+                  },
+                  {
+                    "args": [
+                      {
+                        "args": [
+                          "dA",
+                          "dA"
+                        ],
+                        "op": "*"
+                      },
+                      6
+                    ],
+                    "op": "/"
+                  }
+                ],
+                "op": ">"
+              },
+              {
+                "args": [
+                  {
+                    "args": [
+                      3,
+                      "T_center"
+                    ],
+                    "op": "*"
+                  },
+                  {
+                    "args": [
+                      2,
+                      "a_other"
+                    ],
+                    "op": "*"
+                  }
+                ],
+                "op": "-"
+              },
+              "a_self"
+            ],
+            "op": "ifelse"
+          },
+          "defines": "mom6_ppm_h3_cw84_branch",
+          "description": "The CW84 curvature fix of one PPM edge given the edge jump dA = a_other - a_self (MOM_tracer_advect.F90:599-604)",
+          "params": [
+            "T_center",
+            "a_self",
+            "a_other",
+            "dA"
+          ]
+        },
+        "mom6_ppm_h3_cw84_edge": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "T_center": "T_center",
+              "a_other": "a_other",
+              "a_self": "a_self",
+              "dA": {
+                "args": [
+                  "a_other",
+                  "a_self"
+                ],
+                "op": "-"
+              }
+            },
+            "name": "mom6_ppm_h3_cw84_branch",
+            "op": "apply_operator"
+          },
+          "defines": "mom6_ppm_h3_cw84_edge",
+          "description": "One CW84-limited PPM edge from the two raw edges of the cell (MOM_tracer_advect.F90:597-605)",
+          "params": [
+            "T_center",
+            "a_self",
+            "a_other"
+          ]
+        },
+        "mom6_ppm_h3_edge": {
+          "body": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "args": [
+                      "mskr",
+                      {
+                        "args": [
+                          {
+                            "args": [
+                              "T_opposite",
+                              "T_center"
+                            ],
+                            "op": "-"
+                          },
+                          {
+                            "args": [
+                              "T_center",
+                              "T_same"
+                            ],
+                            "op": "-"
+                          }
+                        ],
+                        "op": "*"
+                      }
+                    ],
+                    "op": "*"
+                  },
+                  0
+                ],
+                "op": "<="
+              },
+              "T_center",
+              {
+                "args": [],
+                "bindings": {
+                  "T_center": "T_center",
+                  "a_other": {
+                    "args": [],
+                    "bindings": {
+                      "T_center": "T_center",
+                      "T_opposite": "T_same",
+                      "T_same": "T_opposite"
+                    },
+                    "name": "mom6_ppm_h3_raw_edge",
+                    "op": "apply_operator"
+                  },
+                  "a_self": {
+                    "args": [],
+                    "bindings": {
+                      "T_center": "T_center",
+                      "T_opposite": "T_opposite",
+                      "T_same": "T_same"
+                    },
+                    "name": "mom6_ppm_h3_raw_edge",
+                    "op": "apply_operator"
+                  }
+                },
+                "name": "mom6_ppm_h3_cw84_edge",
+                "op": "apply_operator"
+              }
+            ],
+            "op": "ifelse"
+          },
+          "defines": "mom6_ppm_h3_edge",
+          "description": "One final PPM:H3 edge: PCM at extrema/masked cells, else the CW84-limited raw H3 edge (MOM_tracer_advect.F90:589-618)",
+          "params": [
+            "T_opposite",
+            "T_center",
+            "T_same",
+            "mskr"
+          ]
+        },
+        "mom6_ppm_h3_raw_edge": {
+          "body": {
+            "args": [
+              {
+                "args": [
+                  "T_center",
+                  "T_same"
+                ],
+                "op": "max"
+              },
+              {
+                "args": [
+                  {
+                    "args": [
+                      "T_center",
+                      "T_same"
+                    ],
+                    "op": "min"
+                  },
+                  {
+                    "args": [
+                      {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "args": [
+                                  5,
+                                  "T_center"
+                                ],
+                                "op": "*"
+                              },
+                              {
+                                "args": [
+                                  2,
+                                  "T_same"
+                                ],
+                                "op": "*"
+                              }
+                            ],
+                            "op": "+"
+                          },
+                          "T_opposite"
+                        ],
+                        "op": "-"
+                      },
+                      6
+                    ],
+                    "op": "/"
+                  }
+                ],
+                "op": "max"
+              }
+            ],
+            "op": "min"
+          },
+          "defines": "mom6_ppm_h3_raw_edge",
+          "description": "The neighbour-bounded Huynh H3 edge estimate (MOM_tracer_advect.F90:589-591, 593-595)",
+          "params": [
+            "T_opposite",
+            "T_center",
+            "T_same"
+          ]
+        },
+        "mom6_ppm_tracer_upwind_flux": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "I_dx": {
+                "args": [
+                  1,
+                  "hprev"
+                ],
+                "op": "/"
+              },
+              "dt": 1,
+              "dy": 1,
+              "h_0": "T_0",
+              "h_back": {
+                "args": [],
+                "bindings": {
+                  "T_center": "T_0",
+                  "T_opposite": "T_face",
+                  "T_same": "T_back",
+                  "mskr": "mskr"
+                },
+                "name": "mom6_ppm_h3_edge",
+                "op": "apply_operator"
+              },
+              "h_face": {
+                "args": [],
+                "bindings": {
+                  "T_center": "T_0",
+                  "T_opposite": "T_back",
+                  "T_same": "T_face",
+                  "mskr": "mskr"
+                },
+                "name": "mom6_ppm_h3_edge",
+                "op": "apply_operator"
+              },
+              "u": "u"
+            },
+            "name": "mom6_ppm_face_integral",
+            "op": "apply_operator"
+          },
+          "defines": "mom6_ppm_tracer_upwind_flux",
+          "description": "The PPM:H3 tracer flux through a face from its upwind cell's oriented 3-cell stencil (MOM_tracer_advect.F90:637-652)",
+          "params": [
+            "u",
+            "hprev",
+            "T_back",
+            "T_0",
+            "T_face",
+            "mskr"
+          ]
+        }
+      },
+      "variables": {
+        "IareaT": {
+          "default": 0,
+          "description": "1/cell area, the divergence rules' free-name contract.",
+          "shape": [
+            "i",
+            "j"
+          ],
+          "type": "parameter",
+          "units": "1/m^2"
+        },
+        "T": {
+          "default": 0,
+          "description": "Tracer concentration on the T cells.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "div_ftx": {
+          "default": 0,
+          "description": "Zonal tracer flux divergence, the div_x rule target.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "unknown",
+          "units": "m"
+        },
+        "div_fty": {
+          "default": 0,
+          "description": "Meridional tracer flux divergence, the div_y rule target.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "unknown",
+          "units": "m"
+        },
+        "ft_x": {
+          "default": 0,
+          "description": "East-face tracer flux, the tracer_flux_x rule target.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "unknown",
+          "units": "m^3"
+        },
+        "ft_y": {
+          "default": 0,
+          "description": "North-face tracer flux, the tracer_flux_y rule target.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "unknown",
+          "units": "m^3"
+        },
+        "hprev": {
+          "default": 1,
+          "description": "Pass-entry cell volume.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "parameter",
+          "units": "m^3"
+        },
+        "mask": {
+          "default": 0,
+          "description": "0/1 ocean-cell indicator.",
+          "shape": [
+            "i",
+            "j"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "uhh_E": {
+          "default": 0,
+          "description": "East-face mass flux of the advect_tracer step.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "parameter",
+          "units": "m^3"
+        },
+        "vhh_N": {
+          "default": 0,
+          "description": "North-face mass flux of the advect_tracer step.",
+          "shape": [
+            "i",
+            "j",
+            "k"
+          ],
+          "type": "parameter",
+          "units": "m^3"
+        }
+      }
+    }
+  }
+}
