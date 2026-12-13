@@ -1,0 +1,783 @@
+{
+  "esm": "2.6.0",
+  "index_sets": {
+    "lev": {
+      "kind": "interval",
+      "size": 8
+    },
+    "lev_nodes": {
+      "kind": "interval",
+      "size": 9
+    }
+  },
+  "metadata": {
+    "description": "AST-expansion conformance fixture for grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc_capr: a minimal consuming model binding NLEV=8 at the import edge, writing du/dt = D(K*D(u, wrt: lev), wrt: lev) with the coefficient K declared on the interfaces (shape [lev_nodes]), the two prescribed-flux free names kdudz_bot / kdudz_top and the top-row weight capr as parameters. The compound match must fire through the fixpoint (priority 11, where u: [lev], K: [lev_nodes]) and lower to the rule's body, a reference to the grid's shared three-region layout rules/varcoeff_face_laplacian_lev_frame with G_bot / G_top bound to kdudz_bot / kdudz_top and the top-layer measure M_top bound to the pointwise template stencils/capr_top_row_measure applied at z_face = ze[9], z_c = zc[8], z_c_below = zc[7] (the plain flux_bc case binds M_top = dz[8] instead). The model follows the grid's EDGE-ARRAY contract at NLEV=8: it takes the 9-interface quadratic-stretch array ze from the grid's shared fixture library mesh/mms_column.esm and derives zc = column_cell_center(ze), dz = column_cell_thickness(ze) (esm-spec 9.6.4 reference-preserving form: template bodies stay uninlined in the registry). The golden pins the byte-identical post-lowering AST across bindings.",
+    "license": "MIT",
+    "name": "varcoeff_face_laplacian_lev_flux_bc_capr_ast_fixture",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:column_nonuniform_1d",
+      "rule:varcoeff_face_laplacian_lev_flux_bc_capr"
+    ]
+  },
+  "models": {
+    "VarcoeffFaceLaplacianLevCaprAst": {
+      "equations": [
+        {
+          "lhs": {
+            "args": [
+              "u"
+            ],
+            "op": "ic"
+          },
+          "rhs": 0
+        },
+        {
+          "lhs": {
+            "args": [
+              "u"
+            ],
+            "op": "D",
+            "wrt": "t"
+          },
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "K": "K",
+              "u": "u"
+            },
+            "name": "varcoeff_face_laplacian_lev_flux_bc_capr",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "K",
+          "rhs": {
+            "args": [
+              1,
+              "ze"
+            ],
+            "op": "+"
+          }
+        },
+        {
+          "lhs": "ze",
+          "rhs": {
+            "args": [],
+            "bindings": {},
+            "name": "mms_column_ze",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "zc",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "ze": "ze"
+            },
+            "name": "column_cell_center",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "dz",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "ze": "ze"
+            },
+            "name": "column_cell_thickness",
+            "op": "apply_operator"
+          }
+        }
+      ],
+      "operators": {
+        "capr_top_row_measure": {
+          "body": {
+            "args": [
+              0.5,
+              {
+                "args": [
+                  {
+                    "args": [
+                      "z_face",
+                      "z_c"
+                    ],
+                    "op": "-"
+                  },
+                  {
+                    "args": [
+                      "capr",
+                      {
+                        "args": [
+                          "z_face",
+                          "z_c_below"
+                        ],
+                        "op": "-"
+                      }
+                    ],
+                    "op": "*"
+                  }
+                ],
+                "op": "+"
+              }
+            ],
+            "op": "*"
+          },
+          "defines": "capr_top_row_measure",
+          "params": [
+            "z_face",
+            "z_c",
+            "z_c_below",
+            "capr"
+          ]
+        },
+        "column_cell_center": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "xe": "ze"
+            },
+            "name": "nonuniform_cell_center",
+            "op": "apply_operator"
+          },
+          "defines": "column_cell_center",
+          "description": "Layer mid-points from the interface array: zc[gi] = (ze[gi] + ze[gi+1]) / 2 over the lev (cell) axis, gathering the NLEV+1-node interface array ze (shape [lev_nodes]). The cartesian_nonuniform_1d `nonuniform_cell_center` template applied on the renamed lev axis -- one definition in the library. A consuming model applies this to its `ze` to define its `zc` observed. Aggregation index `gi` (not `k`) so the derived observed never captures a consuming rule's own aggregate index when inlined.",
+          "params": [
+            "ze"
+          ]
+        },
+        "column_cell_thickness": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "xe": "ze"
+            },
+            "name": "nonuniform_cell_width",
+            "op": "apply_operator"
+          },
+          "defines": "column_cell_thickness",
+          "description": "Layer thicknesses from the interface array: dz[gi] = ze[gi+1] - ze[gi] over the lev (cell) axis (positive when ze increases with the lev index, the required orientation). The cartesian_nonuniform_1d `nonuniform_cell_width` template applied on the renamed lev axis. A consuming model applies this to its `ze` to define its `dz` observed, the finite-volume control measure read by every rule on this grid.",
+          "params": [
+            "ze"
+          ]
+        },
+        "interface_flux_K_lev": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "K_face": {
+                "args": [
+                  "K",
+                  "n"
+                ],
+                "op": "index"
+              },
+              "u_hi": {
+                "args": [
+                  "u",
+                  "n"
+                ],
+                "op": "index"
+              },
+              "u_lo": {
+                "args": [
+                  "u",
+                  {
+                    "args": [
+                      "n",
+                      1
+                    ],
+                    "op": "-"
+                  }
+                ],
+                "op": "index"
+              },
+              "z_hi": {
+                "args": [
+                  "zc",
+                  "n"
+                ],
+                "op": "index"
+              },
+              "z_lo": {
+                "args": [
+                  "zc",
+                  {
+                    "args": [
+                      "n",
+                      1
+                    ],
+                    "op": "-"
+                  }
+                ],
+                "op": "index"
+              }
+            },
+            "name": "interface_flux_K_two_point",
+            "op": "apply_operator"
+          },
+          "defines": "interface_flux_K_lev",
+          "params": [
+            "u",
+            "K",
+            "n"
+          ]
+        },
+        "interface_flux_K_two_point": {
+          "body": {
+            "args": [
+              "K_face",
+              {
+                "args": [
+                  {
+                    "args": [
+                      "u_hi",
+                      "u_lo"
+                    ],
+                    "op": "-"
+                  },
+                  {
+                    "args": [
+                      "z_hi",
+                      "z_lo"
+                    ],
+                    "op": "-"
+                  }
+                ],
+                "op": "/"
+              }
+            ],
+            "op": "*"
+          },
+          "defines": "interface_flux_K_two_point",
+          "params": [
+            "K_face",
+            "u_lo",
+            "u_hi",
+            "z_lo",
+            "z_hi"
+          ]
+        },
+        "mms_column_integrand": {
+          "body": {
+            "args": [
+              "zc"
+            ],
+            "expr": {
+              "args": [
+                1,
+                {
+                  "args": [
+                    {
+                      "args": [
+                        3.141592653589793,
+                        {
+                          "args": [
+                            "zc",
+                            "i"
+                          ],
+                          "op": "index"
+                        }
+                      ],
+                      "op": "*"
+                    }
+                  ],
+                  "op": "cos"
+                }
+              ],
+              "op": "+"
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "lev"
+              }
+            }
+          },
+          "defines": "mms_column_integrand",
+          "description": "The MMS integrand 1 + cos(pi z) sampled at the layer centres zc (shape [lev]), as an explicit gather over lev.",
+          "params": [
+            "zc"
+          ]
+        },
+        "mms_column_ze": {
+          "body": {
+            "args": [],
+            "expr": {
+              "args": [
+                {
+                  "args": [
+                    0.6,
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "kn",
+                            1
+                          ],
+                          "op": "-"
+                        },
+                        8
+                      ],
+                      "op": "/"
+                    }
+                  ],
+                  "op": "*"
+                },
+                {
+                  "args": [
+                    0.4,
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "kn",
+                            1
+                          ],
+                          "op": "-"
+                        },
+                        8
+                      ],
+                      "op": "/"
+                    },
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            "kn",
+                            1
+                          ],
+                          "op": "-"
+                        },
+                        8
+                      ],
+                      "op": "/"
+                    }
+                  ],
+                  "op": "*"
+                }
+              ],
+              "op": "+"
+            },
+            "op": "faq",
+            "output_idx": [
+              "kn"
+            ],
+            "ranges": {
+              "kn": {
+                "from": "lev_nodes"
+              }
+            }
+          },
+          "defines": "mms_column_ze",
+          "description": "Interface coordinates of the quadratic-stretch unit column: ze[kn] = 0.6 xi + 0.4 xi^2, xi = (kn - 1)/NLEV, over kn in lev_nodes.",
+          "params": []
+        },
+        "nonuniform_cell_center": {
+          "body": {
+            "args": [
+              "xe"
+            ],
+            "expr": {
+              "args": [
+                0.5,
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "xe",
+                        "gi"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        "xe",
+                        {
+                          "args": [
+                            "gi",
+                            1
+                          ],
+                          "op": "+"
+                        }
+                      ],
+                      "op": "index"
+                    }
+                  ],
+                  "op": "+"
+                }
+              ],
+              "op": "*"
+            },
+            "op": "faq",
+            "output_idx": [
+              "gi"
+            ],
+            "ranges": {
+              "gi": {
+                "from": "lev"
+              }
+            }
+          },
+          "defines": "nonuniform_cell_center",
+          "description": "Cell centers from the node array: xc[gi] = (xe[gi] + xe[gi+1]) / 2 over the x (cell) axis, gathering the N+1-node edge array xe (shape [x_nodes]). A consuming model applies this to its `xe` to define its `xc` observed. The aggregation index is named `gi`, NOT `i`, so the derived observed does not capture a consuming finite-volume rule's own aggregate index `i` when it is inlined into the rule body (the rule reads xc by variable index xc[i-1], xc[i], xc[i+1]).",
+          "params": [
+            "xe"
+          ]
+        },
+        "nonuniform_cell_width": {
+          "body": {
+            "args": [
+              "xe"
+            ],
+            "expr": {
+              "args": [
+                {
+                  "args": [
+                    "xe",
+                    {
+                      "args": [
+                        "gi",
+                        1
+                      ],
+                      "op": "+"
+                    }
+                  ],
+                  "op": "index"
+                },
+                {
+                  "args": [
+                    "xe",
+                    "gi"
+                  ],
+                  "op": "index"
+                }
+              ],
+              "op": "-"
+            },
+            "op": "faq",
+            "output_idx": [
+              "gi"
+            ],
+            "ranges": {
+              "gi": {
+                "from": "lev"
+              }
+            }
+          },
+          "defines": "nonuniform_cell_width",
+          "description": "Finite-volume control widths from the node array: dxw[gi] = xe[gi+1] - xe[gi] over the x (cell) axis. A consuming model applies this to its `xe` to define its `dxw` observed. Aggregation index `gi` (distinct from a rule's `i`) for the same hygiene reason as nonuniform_cell_center.",
+          "params": [
+            "xe"
+          ]
+        },
+        "varcoeff_face_laplacian_lev_flux_bc_capr": {
+          "__esm_fixed_units": {
+            "args": [
+              {
+                "args": [
+                  "K",
+                  {
+                    "args": [
+                      "u"
+                    ],
+                    "op": "partial",
+                    "wrt": "lev"
+                  }
+                ],
+                "op": "*"
+              },
+              "lev"
+            ],
+            "op": "/"
+          },
+          "body": {
+            "args": [],
+            "bindings": {
+              "G_bot": "kdudz_bot",
+              "G_top": "kdudz_top",
+              "K": "K",
+              "M_top": {
+                "args": [],
+                "bindings": {
+                  "capr": "capr",
+                  "z_c": {
+                    "args": [
+                      "zc",
+                      8
+                    ],
+                    "op": "index"
+                  },
+                  "z_c_below": {
+                    "args": [
+                      "zc",
+                      {
+                        "args": [
+                          8,
+                          1
+                        ],
+                        "op": "-"
+                      }
+                    ],
+                    "op": "index"
+                  },
+                  "z_face": {
+                    "args": [
+                      "ze",
+                      {
+                        "args": [
+                          8,
+                          1
+                        ],
+                        "op": "+"
+                      }
+                    ],
+                    "op": "index"
+                  }
+                },
+                "name": "capr_top_row_measure",
+                "op": "apply_operator"
+              },
+              "u": "u"
+            },
+            "name": "varcoeff_face_laplacian_lev_frame",
+            "op": "apply_operator"
+          },
+          "defines": "partial",
+          "params": [
+            "u",
+            "K"
+          ],
+          "reference_only": true
+        },
+        "varcoeff_face_laplacian_lev_frame": {
+          "body": {
+            "args": [],
+            "op": "makearray",
+            "regions": [
+              [
+                [
+                  2,
+                  7
+                ]
+              ],
+              [
+                [
+                  1,
+                  1
+                ]
+              ],
+              [
+                [
+                  8,
+                  8
+                ]
+              ]
+            ],
+            "values": [
+              {
+                "args": [],
+                "bindings": {
+                  "K": "K",
+                  "u": "u"
+                },
+                "name": "varcoeff_face_laplacian_lev_interior",
+                "op": "apply_operator"
+              },
+              {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "args": [],
+                        "bindings": {
+                          "K": "K",
+                          "n": 2,
+                          "u": "u"
+                        },
+                        "name": "interface_flux_K_lev",
+                        "op": "apply_operator"
+                      },
+                      "G_bot"
+                    ],
+                    "op": "-"
+                  },
+                  {
+                    "args": [
+                      "dz",
+                      1
+                    ],
+                    "op": "index"
+                  }
+                ],
+                "op": "/"
+              },
+              {
+                "args": [
+                  {
+                    "args": [
+                      "G_top",
+                      {
+                        "args": [],
+                        "bindings": {
+                          "K": "K",
+                          "n": 8,
+                          "u": "u"
+                        },
+                        "name": "interface_flux_K_lev",
+                        "op": "apply_operator"
+                      }
+                    ],
+                    "op": "-"
+                  },
+                  "M_top"
+                ],
+                "op": "/"
+              }
+            ]
+          },
+          "defines": "varcoeff_face_laplacian_lev_frame",
+          "params": [
+            "u",
+            "K",
+            "G_bot",
+            "G_top",
+            "M_top"
+          ]
+        },
+        "varcoeff_face_laplacian_lev_interior": {
+          "body": {
+            "args": [
+              "u",
+              "K"
+            ],
+            "expr": {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "args": [],
+                      "bindings": {
+                        "K": "K",
+                        "n": {
+                          "args": [
+                            "k",
+                            1
+                          ],
+                          "op": "+"
+                        },
+                        "u": "u"
+                      },
+                      "name": "interface_flux_K_lev",
+                      "op": "apply_operator"
+                    },
+                    {
+                      "args": [],
+                      "bindings": {
+                        "K": "K",
+                        "n": "k",
+                        "u": "u"
+                      },
+                      "name": "interface_flux_K_lev",
+                      "op": "apply_operator"
+                    }
+                  ],
+                  "op": "-"
+                },
+                {
+                  "args": [
+                    "dz",
+                    "k"
+                  ],
+                  "op": "index"
+                }
+              ],
+              "op": "/"
+            },
+            "op": "faq",
+            "output_idx": [
+              "k"
+            ],
+            "ranges": {
+              "k": [
+                2,
+                7
+              ]
+            }
+          },
+          "defines": "varcoeff_face_laplacian_lev_interior",
+          "params": [
+            "u",
+            "K"
+          ]
+        }
+      },
+      "variables": {
+        "K": {
+          "description": "Interface diffusivity 1 + ze.",
+          "shape": [
+            "lev_nodes"
+          ],
+          "type": "unknown",
+          "units": "m^2/s"
+        },
+        "capr": {
+          "default": 0.34,
+          "description": "The capr top-row weight (the rule's free name; 0.34 as in CLM clm_varcon).",
+          "type": "parameter",
+          "units": "1"
+        },
+        "dz": {
+          "description": "Layer thicknesses, grid-derived by applying column_cell_thickness to ze.",
+          "shape": [
+            "lev"
+          ],
+          "type": "unknown",
+          "units": "m"
+        },
+        "kdudz_bot": {
+          "default": 0,
+          "description": "Prescribed K du/dz on the surface interface (the rule's free name).",
+          "type": "parameter",
+          "units": "K m/s"
+        },
+        "kdudz_top": {
+          "default": 0,
+          "description": "Prescribed K du/dz on the top interface (the rule's free name).",
+          "type": "parameter",
+          "units": "K m/s"
+        },
+        "u": {
+          "description": "Temperature field over the lev index set.",
+          "shape": [
+            "lev"
+          ],
+          "type": "unknown",
+          "units": "K"
+        },
+        "zc": {
+          "description": "Layer centres, grid-derived by applying column_cell_center to ze.",
+          "shape": [
+            "lev"
+          ],
+          "type": "unknown",
+          "units": "m"
+        },
+        "ze": {
+          "description": "Interface coordinates of the quadratic-stretch column at NLEV=8, ze[kn] = 0.6 ((kn-1)/8) + 0.4 ((kn-1)/8)^2 for kn=1..9: the grid's shared MMS test column mms_column_ze (mesh/mms_column.esm), bound at NLEV=8 at its import edge.",
+          "shape": [
+            "lev_nodes"
+          ],
+          "type": "unknown",
+          "units": "m"
+        }
+      }
+    }
+  }
+}
