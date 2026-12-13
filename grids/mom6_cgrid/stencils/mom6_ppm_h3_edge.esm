@@ -1,0 +1,108 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "mom6_ppm_h3_edge",
+  "description": "One final edge of the MOM6 tracer PPM:H3 reconstruction (MOM_tracer_advect.F90:589-618) from the cell's 3-cell stencil, ONE law for both edges by orientation: (T_opposite, T_center, T_same) = (Tp, Tc, Tm) gives the LEFT edge aL and (Tm, Tc, Tp) the RIGHT edge aR, where T_same is the neighbour on the edge's own side. The PCM branch returns Tc when mskr*((T_opposite - Tc)*(Tc - T_same)) <= 0 (a local extremum, or a masked cell in the face mask product mskr; the product is the Fortran's (Tp - Tc)*(Tc - Tm) in either orientation, bitwise, since swapping the roles negates both factors exactly); otherwise the edge is the CW84-limited edge mom6_ppm_h3_cw84_edge with a_self the raw H3 edge on this side, mom6_ppm_h3_raw_edge(T_opposite, Tc, T_same), and a_other the raw edge on the opposite side, mom6_ppm_h3_raw_edge(T_same, Tc, T_opposite) — each raw edge is written once. mskr is the FACE mask product mask2dCu/Cv(I_up)*mask2dCu/Cv(I_up-1) of the upwind cell, which the rules form as the product m(up-1)*m(up)*m(up+1) of the three cell masks; the two agree only when the face masks are themselves products of the adjacent cell masks (mask2dCu(I) = mask2dT(i)*mask2dT(i+1)), which holds for MOM6's default land-sea masking but not for a configuration that closes an individual face between two ocean cells. Pure scalar algebra; grid-agnostic.",
+  "license": "MIT",
+  "tags": [
+   "esd:stencil",
+   "family:mom6_cgrid",
+   "grid:mom6_cgrid",
+   "op:reconstruct",
+   "order:3"
+  ],
+  "references": [
+   {
+    "citation": "Colella, P., & Woodward, P. R. (1984). The Piecewise Parabolic Method (PPM) for gas-dynamical simulations. Journal of Computational Physics, 54(1), 174-201.",
+    "doi": "10.1016/0021-9991(84)90143-8"
+   },
+   {
+    "citation": "Huynh, H. T. (1995). Schemes and constraints for advection. In Proceedings of the 15th International Conference on Numerical Methods in Fluid Dynamics (Lecture Notes in Physics, vol 453), pp. 498-503."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "./mom6_ppm_h3_raw_edge.esm"
+  },
+  {
+   "ref": "./mom6_ppm_h3_cw84_edge.esm"
+  }
+ ],
+ "operators": {
+  "mom6_ppm_h3_edge": {
+   "params": [
+    "T_opposite",
+    "T_center",
+    "T_same",
+    "mskr"
+   ],
+   "description": "One final PPM:H3 edge: PCM at extrema/masked cells, else the CW84-limited raw H3 edge (MOM_tracer_advect.F90:589-618)",
+   "body": {
+    "op": "ifelse",
+    "args": [
+     {
+      "op": "<=",
+      "args": [
+       {
+        "op": "*",
+        "args": [
+         "mskr",
+         {
+          "op": "*",
+          "args": [
+           {
+            "op": "-",
+            "args": [
+             "T_opposite",
+             "T_center"
+            ]
+           },
+           {
+            "op": "-",
+            "args": [
+             "T_center",
+             "T_same"
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       0.0
+      ]
+     },
+     "T_center",
+     {
+      "op": "apply_operator",
+      "args": [],
+      "name": "mom6_ppm_h3_cw84_edge",
+      "bindings": {
+       "T_center": "T_center",
+       "a_self": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_ppm_h3_raw_edge",
+        "bindings": {
+         "T_opposite": "T_opposite",
+         "T_center": "T_center",
+         "T_same": "T_same"
+        }
+       },
+       "a_other": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "mom6_ppm_h3_raw_edge",
+        "bindings": {
+         "T_opposite": "T_same",
+         "T_center": "T_center",
+         "T_same": "T_opposite"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}
