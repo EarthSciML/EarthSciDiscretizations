@@ -1,0 +1,61 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_adv23s_x",
+    "description": "wrf_adv23_x for a SPECIFIED lateral boundary along x (advect_u's 'specified uses upstream normal wind at boundaries'): the same flux divergence at the second point from a low boundary, except that the second-order flux through the low face, between the boundary point and this one, carries wrf_specified_upwind of the boundary value instead of the boundary value itself, i.e. this point's own value when the flow here leaves the domain. WRF applies it to the boundary-normal momentum only (u along x, v along y); a specified-boundary consumer imports wrf_adv5_u_x_specified, which places it. See wrf_adv23_x for the stencil and its offsets.",
+    "license": "MIT",
+    "tags": ["esd:stencil", "family:wrf_arw", "grid:wrf_arw_c", "op:advection", "order:2", "stencil_width:4", "bc:specified"],
+    "references": [
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Chapter 3 (temporal and spatial discretization, advection).",
+        "doi": "10.5065/1dfh-6p97"
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "wrf_flux2.esm" }, { "ref": "wrf_flux3.esm" }, { "ref": "wrf_flux_div.esm" }, { "ref": "wrf_specified_upwind.esm" }],
+  "operators": {
+    "wrf_adv23s_x": {
+      "params": ["V", "q", "i", "j", "k", "o_vlo", "o_vhi"],
+      "body": {
+        "op": "apply_operator",
+        "args": [],
+        "name": "wrf_flux_div",
+        "bindings": {
+          "rd": "rdx",
+          "F_lo": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "wrf_flux2",
+            "bindings": {
+              "vel": { "op": "index", "args": ["V", { "op": "+", "args": ["i", "o_vlo"] }, "j", "k"] },
+              "q_m1": {
+                "op": "apply_operator",
+                "args": [],
+                "name": "wrf_specified_upwind",
+                "bindings": {
+                  "q_b": { "op": "index", "args": ["q", { "op": "-", "args": ["i", 1] }, "j", "k"] },
+                  "q_in": { "op": "index", "args": ["q", "i", "j", "k"] },
+                  "s": 1
+                }
+              },
+              "q_0": { "op": "index", "args": ["q", "i", "j", "k"] }
+            }
+          },
+          "F_hi": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "wrf_flux3",
+            "bindings": {
+              "vel": { "op": "index", "args": ["V", { "op": "+", "args": ["i", "o_vhi"] }, "j", "k"] },
+              "q_m2": { "op": "index", "args": ["q", { "op": "-", "args": ["i", 1] }, "j", "k"] },
+              "q_m1": { "op": "index", "args": ["q", "i", "j", "k"] },
+              "q_0": { "op": "index", "args": ["q", { "op": "+", "args": ["i", 1] }, "j", "k"] },
+              "q_p1": { "op": "index", "args": ["q", { "op": "+", "args": ["i", 2] }, "j", "k"] },
+              "s": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

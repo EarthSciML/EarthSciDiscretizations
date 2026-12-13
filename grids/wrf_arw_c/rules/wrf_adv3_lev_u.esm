@@ -1,0 +1,135 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_adv3_lev_u",
+    "description": "WRF-ARW vertical flux-form advection of u (on the x faces; WRF advect_u) on the eta interfaces (module_advect_em.F, v_mom_adv_order = 3): matches partial(W*q, lev) for q [x_stag, y, lev] and W = (ww[i-1] + ww[i])/2, the consumer's average of ww to the u columns [x_stag, y, lev_nodes] (WRF vel = 0.5*(rom(i-1,k,j)+rom(i,k,j))) [x_stag, y, lev_nodes], and lowers it to (G[k+1] - G[k]) rdnw[k] at every layer, the derivative with respect to eta (rdnw = 1/dnw < 0, the consumer's free name). A consuming component writes WRF's term as -partial(W*q, lev). The interface fluxes are WRF's: G[k] = wrf_flux3(W[k], q[k-2], q[k-1], q[k], q[k+1], s = -1), third order, on the interfaces k = 3..NLEV-1; second order G[k] = wrf_flux2_lev(W[k], q[k], q[k-1], fnm[k], fnp[k]) = W[k] (fnm[k] q[k] + fnp[k] q[k-1]) on the interfaces k = 2 and k = NLEV next to the boundaries, with the consumer's interpolation weights fnm, fnp [lev_nodes]; and G = 0 at the ground (k = 1) and the model top (k = NLEV+1), WRF's vflux(kts) = vflux(kte) = 0. The five regions are the five distinct combinations of those face fluxes, the per-point stencils wrf_adv02_lev, wrf_adv23_lev, wrf_adv33_lev, wrf_adv32_lev and wrf_adv20_lev shared with wrf_adv3_lev: layer 1 (G[2] - 0), layer 2 (third-order G[3] - second-order G[2]), layers 3..NLEV-2 (both third order), layer NLEV-1 (second-order G[NLEV] - third-order G[NLEV-1]) and layer NLEV (0 - G[NLEV]). The column sum of dnw times the result telescopes to zero, so the scheme conserves the column mass of q exactly. NLEV >= 4 (at NLEV = 4 the third region folds empty).",
+    "license": "MIT",
+    "tags": [
+      "esd:rule",
+      "family:wrf_arw",
+      "grid:wrf_arw_c",
+      "op:advection",
+      "order:3",
+      "bc:wall",
+      "axes:x_stag,y,lev",
+      "stencil_width:4",
+      "spec:9.6.8"
+    ],
+    "references": [
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Chapter 3 (temporal and spatial discretization, advection).",
+        "doi": "10.5065/1dfh-6p97"
+      },
+      {
+        "citation": "Wicker, L. J., and W. C. Skamarock (2002). Time-splitting methods for elastic models using forward time schemes. Monthly Weather Review, 130(8), 2088-2097.",
+        "doi": "10.1175/1520-0493(2002)130<2088:TSMFEM>2.0.CO;2"
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/wrf_adv02_lev.esm" },
+    { "ref": "../stencils/wrf_adv23_lev.esm" },
+    { "ref": "../stencils/wrf_adv33_lev.esm" },
+    { "ref": "../stencils/wrf_adv32_lev.esm" },
+    { "ref": "../stencils/wrf_adv20_lev.esm" }
+  ],
+  "operators": {
+    "wrf_adv3_lev_u": {
+      "params": ["W", "q"],
+      "priority": 10,
+      "match": { "op": "partial", "args": [{ "op": "*", "args": ["W", "q"] }], "wrt": "lev" },
+      "where": { "W": { "shape": ["x_stag", "y", "lev_nodes"] }, "q": { "shape": ["x_stag", "y", "lev"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, { "op": "+", "args": ["NX", 1] }], [1, "NY"], [1, 1]],
+          [[1, { "op": "+", "args": ["NX", 1] }], [1, "NY"], [2, 2]],
+          [[1, { "op": "+", "args": ["NX", 1] }], [1, "NY"], [3, { "op": "-", "args": ["NLEV", 2] }]],
+          [
+            [1, { "op": "+", "args": ["NX", 1] }],
+            [1, "NY"],
+            [{ "op": "-", "args": ["NLEV", 1] }, { "op": "-", "args": ["NLEV", 1] }]
+          ],
+          [[1, { "op": "+", "args": ["NX", 1] }], [1, "NY"], ["NLEV", "NLEV"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["W", "q"],
+            "ranges": { "i": { "from": "x_stag" }, "j": { "from": "y" }, "k": [1, 1] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv02_lev",
+              "bindings": { "W": "W", "q": "q", "i": "i", "j": "j", "k": "k" }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["W", "q"],
+            "ranges": { "i": { "from": "x_stag" }, "j": { "from": "y" }, "k": [2, 2] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv23_lev",
+              "bindings": { "W": "W", "q": "q", "i": "i", "j": "j", "k": "k" }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["W", "q"],
+            "ranges": { "i": { "from": "x_stag" }, "j": { "from": "y" }, "k": [3, { "op": "-", "args": ["NLEV", 2] }] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv33_lev",
+              "bindings": {
+                "W": "W",
+                "q": "q",
+                "i": "i",
+                "j": "j",
+                "k": "k",
+                "rd": { "op": "index", "args": ["rdnw", "k"] },
+                "o_wlo": 0,
+                "o_whi": 1
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["W", "q"],
+            "ranges": {
+              "i": { "from": "x_stag" },
+              "j": { "from": "y" },
+              "k": [{ "op": "-", "args": ["NLEV", 1] }, { "op": "-", "args": ["NLEV", 1] }]
+            },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv32_lev",
+              "bindings": { "W": "W", "q": "q", "i": "i", "j": "j", "k": "k" }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["W", "q"],
+            "ranges": { "i": { "from": "x_stag" }, "j": { "from": "y" }, "k": ["NLEV", "NLEV"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "wrf_adv20_lev",
+              "bindings": { "W": "W", "q": "q", "i": "i", "j": "j", "k": "k" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

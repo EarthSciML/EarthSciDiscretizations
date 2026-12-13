@@ -1,0 +1,233 @@
+{
+ "esm": "2.4.0",
+ "metadata": {
+  "name": "sedimentation_jh2010_step_face_velocity",
+  "license": "MIT",
+  "description": "The Juang & Hong (2010) interface velocity at ANY face j in [1, NLEV+1] of a column, as one template so that a finite-step rule can read it inside a reduction over faces (sedimentation_jh2010_step_fall_distance). W is the layer-centred signed velocity along +lev (W = -v_t <= 0, shape [lev]); the result is the signed face velocity W_face[j], face j being the lower face of layer j. Per face it is exactly what WRF's nislfv_rain_plm builds before its clamp: W[1] at the ground face; the two-point end-face velocity (sedimentation_jh2010_end_face_velocity) at faces 2 and NLEV; the third-order interpolation (sedimentation_jh2010_face_velocity) on interior faces 3..NLEV-1; W[NLEV] at the lid face NLEV+1 (WRF wi(km+1) = ww(km)); and WRF's 'terminate of top of raingroup' override W_face[j] = W[j-1] where W[j] == 0 on faces 2..NLEV only (inside the two stencils), not on the lid face. The index reads are clamped into [1, NLEV] so every branch of the selection is in range whatever j is; the clamped reads are never selected. Valid for NLEV >= 4.",
+  "tags": [
+   "esd:stencil",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "op:interpolate",
+   "axes:lev",
+   "order:3",
+   "stencil_width:4",
+   "scheme:semi_lagrangian_plm"
+  ],
+  "references": [
+   {
+    "citation": "Juang, H.-M. H., & Hong, S.-Y. (2010). Forward semi-Lagrangian advection with mass conservation and positive definiteness for falling hydrometeors. Monthly Weather Review, 138(5), 1778-1791.",
+    "doi": "10.1175/2009MWR3109.1"
+   },
+   {
+    "citation": "WRF v4.8.0 / NCAR MMM-physics 550b5b4, phys/physics_mmm/mp_wsm6.F90, subroutines nislfv_rain_plm (lines 1879-2122) and nislfv_rain_plm6 (2125-2400)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "sedimentation_jh2010_face_velocity.esm"
+  },
+  {
+   "ref": "sedimentation_jh2010_end_face_velocity.esm"
+  }
+ ],
+ "operators": {
+  "sedimentation_jh2010_step_face_velocity": {
+   "params": [
+    "W",
+    "j"
+   ],
+   "body": {
+    "op": "ifelse",
+    "args": [
+     {
+      "op": "==",
+      "args": [
+       "j",
+       1
+      ]
+     },
+     {
+      "op": "index",
+      "args": [
+       "W",
+       1
+      ]
+     },
+     {
+      "op": "ifelse",
+      "args": [
+       {
+        "op": "==",
+        "args": [
+         "j",
+         2
+        ]
+       },
+       {
+        "op": "apply_operator",
+        "args": [],
+        "name": "sedimentation_jh2010_end_face_velocity",
+        "bindings": {
+         "Wm1": {
+          "op": "index",
+          "args": [
+           "W",
+           1
+          ]
+         },
+         "W0": {
+          "op": "index",
+          "args": [
+           "W",
+           2
+          ]
+         }
+        }
+       },
+       {
+        "op": "ifelse",
+        "args": [
+         {
+          "op": "==",
+          "args": [
+           "j",
+           "NLEV"
+          ]
+         },
+         {
+          "op": "apply_operator",
+          "args": [],
+          "name": "sedimentation_jh2010_end_face_velocity",
+          "bindings": {
+           "Wm1": {
+            "op": "index",
+            "args": [
+             "W",
+             {
+              "op": "-",
+              "args": [
+               "NLEV",
+               1
+              ]
+             }
+            ]
+           },
+           "W0": {
+            "op": "index",
+            "args": [
+             "W",
+             "NLEV"
+            ]
+           }
+          }
+         },
+         {
+          "op": "ifelse",
+          "args": [
+           {
+            "op": ">",
+            "args": [
+             "j",
+             "NLEV"
+            ]
+           },
+           {
+            "op": "index",
+            "args": [
+             "W",
+             "NLEV"
+            ]
+           },
+           {
+            "op": "apply_operator",
+            "args": [],
+            "name": "sedimentation_jh2010_face_velocity",
+            "bindings": {
+             "Wm2": {
+              "op": "index",
+              "args": [
+               "W",
+               {
+                "op": "max",
+                "args": [
+                 {
+                  "op": "-",
+                  "args": [
+                   "j",
+                   2
+                  ]
+                 },
+                 1
+                ]
+               }
+              ]
+             },
+             "Wm1": {
+              "op": "index",
+              "args": [
+               "W",
+               {
+                "op": "max",
+                "args": [
+                 {
+                  "op": "-",
+                  "args": [
+                   "j",
+                   1
+                  ]
+                 },
+                 1
+                ]
+               }
+              ]
+             },
+             "W0": {
+              "op": "index",
+              "args": [
+               "W",
+               {
+                "op": "min",
+                "args": [
+                 "j",
+                 "NLEV"
+                ]
+               }
+              ]
+             },
+             "Wp1": {
+              "op": "index",
+              "args": [
+               "W",
+               {
+                "op": "min",
+                "args": [
+                 {
+                  "op": "+",
+                  "args": [
+                   "j",
+                   1
+                  ]
+                 },
+                 "NLEV"
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

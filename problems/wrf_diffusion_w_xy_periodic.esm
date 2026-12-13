@@ -1,0 +1,517 @@
+{
+  "esm": "2.4.0",
+  "metadata": {
+    "name": "wrf_diffusion_w_xy_periodic",
+    "description": "MMS driver for grids/wrf_arw_c/rules/wrf_diff_x_w_periodic, rules/wrf_diff_y_w_periodic, rules/wrf_div_x_w and rules/wrf_div_y_w (the horizontal diffusion of w in WRF-ARW's constant-K horizontal_diffusion_3dmp / horizontal_diffusion 'w', diff_opt 1, on a doubly periodic plane): forced-steady diffusion d w/dt = K (partial(partial(w, x), x) + partial(partial(w, y), y)) + K g of a field w on the w points [x, y, lev_nodes] over the unit periodic square, with uniform K = 1. The inner derivatives take w to the x faces [x_stag, y, lev_nodes] and the y faces [x, y_stag, lev_nodes] at the interfaces (their wrapped seam faces included); the outer divergences take them back to the w points. Manufactured STEADY solution w*(x, y) = sin(2 pi x) + sin(2 pi y), held by the exactly matching forcing K g with g = 4 pi^2 (sin(2 pi x) + sin(2 pi y)), so the discrete field drifts only by the truncation of the two composed three-point Laplacians, O(dx^2). Each term of w* is constant along the other axis, where the difference is exactly zero, so the drift is the sum of an x error depending on i alone and a y error depending on j alone: a fault in any of the four rules shows up in the pinned errors. lev_nodes is PASSIVE (NLEV = 1, closed at the import edges, two interfaces). Geometry contract (grids/wrf_arw_c/grid.esm): rdx = NX and rdy = NY (1/dx and 1/dy on the unit interval, observeds multiplying by the metaparameter NAMES so the sweep keeps them consistent). The ic and the forcing apply mesh/wrf_mms_periodic's mode; BUILD-TIME SCOPE CAVEAT (AGENTS.md): the references spell the point centres ((i - 1/2)/NX, (j - 1/2)/NY) inline.",
+    "license": "MIT",
+    "tags": [
+      "esd:problem",
+      "grid:wrf_arw_c",
+      "equation:diffusion",
+      "mms"
+    ],
+    "references": [
+      {
+        "citation": "Roache, P. J. (2002). Code verification by the method of manufactured solutions. J. Fluids Eng. 124(1), 4-10.",
+        "doi": "10.1115/1.1436090"
+      },
+      {
+        "citation": "Skamarock, W. C., et al. (2021). A Description of the Advanced Research WRF Model Version 4.3. NCAR Technical Note NCAR/TN-556+STR. Section 4.2 (explicit spatial diffusion).",
+        "doi": "10.5065/1dfh-6p97"
+      }
+    ]
+  },
+  "metaparameters": {
+    "NLEV": {
+      "type": "integer",
+      "default": 1,
+      "description": "Layers along lev, closed to 1: lev is passive here (no vertical rule is imported)."
+    }
+  },
+  "models": {
+    "WrfDiffusionWXYPeriodic": {
+      "operator_imports": [
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_diff_x_w_periodic.esm",
+          "bindings": {
+            "NLEV": "NLEV"
+          }
+        },
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_diff_y_w_periodic.esm",
+          "bindings": {
+            "NLEV": "NLEV"
+          }
+        },
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_div_x_w.esm",
+          "bindings": {
+            "NLEV": "NLEV"
+          }
+        },
+        {
+          "ref": "../grids/wrf_arw_c/rules/wrf_div_y_w.esm",
+          "bindings": {
+            "NLEV": "NLEV"
+          }
+        },
+        {
+          "ref": "../grids/wrf_arw_c/mesh/wrf_mms_periodic.esm"
+        }
+      ],
+      "variables": {
+        "w": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "x",
+            "y",
+            "lev_nodes"
+          ],
+          "description": "Diffused field on the w points (dimensionless; WRF's w in the consumer)."
+        },
+        "K": {
+          "type": "parameter",
+          "units": "m^2/s",
+          "default": 1.0,
+          "description": "Uniform diffusivity (the consumer's face means of K (c1f mu + c2f))."
+        },
+        "rdx": {
+          "type": "unknown",
+          "units": "1/m",
+          "description": "1/dx = NX on the unit interval: the grid's rdx free name."
+        },
+        "rdy": {
+          "type": "unknown",
+          "units": "1/m",
+          "description": "1/dy = NY on the unit interval: the grid's rdy free name."
+        },
+        "dwdx": {
+          "type": "unknown",
+          "units": "1/m",
+          "shape": [
+            "x_stag",
+            "y",
+            "lev_nodes"
+          ],
+          "description": "partial(w, x) on the x faces at the interfaces: wrf_diff_x_w_periodic."
+        },
+        "dwdy": {
+          "type": "unknown",
+          "units": "1/m",
+          "shape": [
+            "x",
+            "y_stag",
+            "lev_nodes"
+          ],
+          "description": "partial(w, y) on the y faces at the interfaces: wrf_diff_y_w_periodic."
+        },
+        "g": {
+          "type": "unknown",
+          "units": "1/m^2",
+          "shape": [
+            "x",
+            "y",
+            "lev_nodes"
+          ],
+          "description": "-(d2w*/dx2 + d2w*/dy2) = 4 pi^2 (sin(2 pi x) + sin(2 pi y)), the manufactured forcing's shape."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "w"
+            ]
+          },
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev_nodes"
+              }
+            },
+            "expr": {
+              "op": "+",
+              "args": [
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "wrf_mms_mode",
+                  "bindings": {
+                    "i": "i",
+                    "N": "NX"
+                  }
+                },
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "wrf_mms_mode",
+                  "bindings": {
+                    "i": "j",
+                    "N": "NY"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "dwdx",
+          "rhs": {
+            "op": "partial",
+            "args": [
+              "w"
+            ],
+            "wrt": "x"
+          }
+        },
+        {
+          "lhs": "dwdy",
+          "rhs": {
+            "op": "partial",
+            "args": [
+              "w"
+            ],
+            "wrt": "y"
+          }
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "w"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "*",
+            "args": [
+              "K",
+              {
+                "op": "+",
+                "args": [
+                  {
+                    "op": "partial",
+                    "args": [
+                      "dwdx"
+                    ],
+                    "wrt": "x"
+                  },
+                  {
+                    "op": "partial",
+                    "args": [
+                      "dwdy"
+                    ],
+                    "wrt": "y"
+                  },
+                  "g"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "lhs": "rdx",
+          "rhs": {
+            "op": "*",
+            "args": [
+              {
+                "op": "const",
+                "args": [],
+                "value": 1,
+                "units": "1/m"
+              },
+              "NX"
+            ]
+          }
+        },
+        {
+          "lhs": "rdy",
+          "rhs": {
+            "op": "*",
+            "args": [
+              {
+                "op": "const",
+                "args": [],
+                "value": 1,
+                "units": "1/m"
+              },
+              "NY"
+            ]
+          }
+        },
+        {
+          "lhs": "g",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j",
+              "k"
+            ],
+            "args": [],
+            "ranges": {
+              "i": {
+                "from": "x"
+              },
+              "j": {
+                "from": "y"
+              },
+              "k": {
+                "from": "lev_nodes"
+              }
+            },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "const",
+                  "args": [],
+                  "value": 39.47841760435743,
+                  "units": "1/m^2"
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    {
+                      "op": "apply_operator",
+                      "args": [],
+                      "name": "wrf_mms_mode",
+                      "bindings": {
+                        "i": "i",
+                        "N": "NX"
+                      }
+                    },
+                    {
+                      "op": "apply_operator",
+                      "args": [],
+                      "name": "wrf_mms_mode",
+                      "bindings": {
+                        "i": "j",
+                        "N": "NY"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tests": [
+        {
+          "id": "mms_steady_w_xy_periodic_o2",
+          "description": "Manufactured steady solution w*(x, y) = sin(2 pi x) + sin(2 pi y) on the w points with K = 1. The t = 0 assertion pins the ic wiring; the t = 0.1 assertion bounds the truncation drift against the same steady reference at the default NX = NY = 64 (L2 error 7.9e-4 with the julia reference against EarthSciAST main 701377c65; observed orders 2.03, 2.01, 2.00 over N = 8..64; the per-resolution errors are pinned in tests/conformance/convergence/wrf_diffusion_w_xy_periodic/golden/errors.json). References at the point centres ((i - 1/2)/NX, (j - 1/2)/NY), inline.",
+          "time_span": {
+            "start": 0.0,
+            "end": 0.1
+          },
+          "assertions": [
+            {
+              "variable": "w",
+              "time": 0.0,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 1e-09
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x"
+                  },
+                  "j": {
+                    "from": "y"
+                  },
+                  "k": {
+                    "from": "lev_nodes"
+                  }
+                },
+                "expr": {
+                  "op": "+",
+                  "args": [
+                    {
+                      "op": "sin",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            6.283185307179586,
+                            {
+                              "op": "*",
+                              "args": [
+                                {
+                                  "op": "-",
+                                  "args": [
+                                    "i",
+                                    0.5
+                                  ]
+                                },
+                                {
+                                  "op": "/",
+                                  "args": [
+                                    1,
+                                    "NX"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "sin",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            6.283185307179586,
+                            {
+                              "op": "*",
+                              "args": [
+                                {
+                                  "op": "-",
+                                  "args": [
+                                    "j",
+                                    0.5
+                                  ]
+                                },
+                                {
+                                  "op": "/",
+                                  "args": [
+                                    1,
+                                    "NY"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "variable": "w",
+              "time": 0.1,
+              "expected": 0.0,
+              "tolerance": {
+                "abs": 0.001
+              },
+              "reduce": "L2_error",
+              "reference": {
+                "op": "faq",
+                "output_idx": [
+                  "i",
+                  "j",
+                  "k"
+                ],
+                "args": [],
+                "ranges": {
+                  "i": {
+                    "from": "x"
+                  },
+                  "j": {
+                    "from": "y"
+                  },
+                  "k": {
+                    "from": "lev_nodes"
+                  }
+                },
+                "expr": {
+                  "op": "+",
+                  "args": [
+                    {
+                      "op": "sin",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            6.283185307179586,
+                            {
+                              "op": "*",
+                              "args": [
+                                {
+                                  "op": "-",
+                                  "args": [
+                                    "i",
+                                    0.5
+                                  ]
+                                },
+                                {
+                                  "op": "/",
+                                  "args": [
+                                    1,
+                                    "NX"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "sin",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            6.283185307179586,
+                            {
+                              "op": "*",
+                              "args": [
+                                {
+                                  "op": "-",
+                                  "args": [
+                                    "j",
+                                    0.5
+                                  ]
+                                },
+                                {
+                                  "op": "/",
+                                  "args": [
+                                    1,
+                                    "NY"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

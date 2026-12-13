@@ -1,5 +1,5 @@
 {
-  "esm": "2.3.0",
+  "esm": "2.4.0",
   "index_sets": {
     "lev": {
       "kind": "interval",
@@ -57,13 +57,11 @@
           "rhs": {
             "args": [],
             "bindings": {
-              "G_bot": "w_kdudz_bot",
-              "G_top": "w_kdudz_top",
               "K": "K",
               "u": "w"
             },
-            "name": "varcoeff_face_laplacian_lev_frame",
-            "op": "apply_expression_template"
+            "name": "varcoeff_face_laplacian_lev_flux_bc",
+            "op": "apply_operator"
           }
         },
         {
@@ -77,13 +75,11 @@
           "rhs": {
             "args": [],
             "bindings": {
-              "G_bot": "kdudz_bot",
-              "G_top": "kdudz_top",
               "K": "K",
               "u": "u"
             },
-            "name": "varcoeff_face_laplacian_lev_tracer_frame",
-            "op": "apply_expression_template"
+            "name": "varcoeff_face_laplacian_lev_flux_bc_tracer",
+            "op": "apply_operator"
           }
         },
         {
@@ -102,7 +98,7 @@
             "args": [],
             "bindings": {},
             "name": "mms_column_ze",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           }
         },
         {
@@ -113,7 +109,7 @@
               "ze": "ze"
             },
             "name": "column_cell_center",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           }
         },
         {
@@ -124,11 +120,11 @@
               "ze": "ze"
             },
             "name": "column_cell_thickness",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           }
         }
       ],
-      "expression_templates": {
+      "operators": {
         "column_cell_center": {
           "body": {
             "args": [],
@@ -136,8 +132,9 @@
               "xe": "ze"
             },
             "name": "nonuniform_cell_center",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           },
+          "defines": "column_cell_center",
           "description": "Layer mid-points from the interface array: zc[gi] = (ze[gi] + ze[gi+1]) / 2 over the lev (cell) axis, gathering the NLEV+1-node interface array ze (shape [lev_nodes]). The cartesian_nonuniform_1d `nonuniform_cell_center` template applied on the renamed lev axis -- one definition in the library. A consuming model applies this to its `ze` to define its `zc` observed. Aggregation index `gi` (not `k`) so the derived observed never captures a consuming rule's own aggregate index when inlined.",
           "params": [
             "ze"
@@ -150,8 +147,9 @@
               "xe": "ze"
             },
             "name": "nonuniform_cell_width",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           },
+          "defines": "column_cell_thickness",
           "description": "Layer thicknesses from the interface array: dz[gi] = ze[gi+1] - ze[gi] over the lev (cell) axis (positive when ze increases with the lev index, the required orientation). The cartesian_nonuniform_1d `nonuniform_cell_width` template applied on the renamed lev axis. A consuming model applies this to its `ze` to define its `dz` observed, the finite-volume control measure read by every rule on this grid.",
           "params": [
             "ze"
@@ -210,8 +208,9 @@
               }
             },
             "name": "interface_flux_K_two_point",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           },
+          "defines": "interface_flux_K_lev",
           "params": [
             "u",
             "K",
@@ -273,8 +272,9 @@
               }
             },
             "name": "interface_flux_K_two_point",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           },
+          "defines": "interface_flux_K_lev_tracer",
           "params": [
             "u",
             "K",
@@ -308,6 +308,7 @@
             ],
             "op": "*"
           },
+          "defines": "interface_flux_K_two_point",
           "params": [
             "K_face",
             "u_lo",
@@ -355,6 +356,7 @@
               }
             }
           },
+          "defines": "mms_column_integrand",
           "description": "The MMS integrand 1 + cos(pi z) sampled at the layer centres zc (shape [lev]), as an explicit gather over lev.",
           "params": [
             "zc"
@@ -429,6 +431,7 @@
               }
             }
           },
+          "defines": "mms_column_ze",
           "description": "Interface coordinates of the quadratic-stretch unit column: ze[kn] = 0.6 xi + 0.4 xi^2, xi = (kn - 1)/NLEV, over kn in lev_nodes.",
           "params": []
         },
@@ -478,6 +481,7 @@
               }
             }
           },
+          "defines": "nonuniform_cell_center",
           "description": "Cell centers from the node array: xc[gi] = (xe[gi] + xe[gi+1]) / 2 over the x (cell) axis, gathering the N+1-node edge array xe (shape [x_nodes]). A consuming model applies this to its `xe` to define its `xc` observed. The aggregation index is named `gi`, NOT `i`, so the derived observed does not capture a consuming finite-volume rule's own aggregate index `i` when it is inlined into the rule body (the rule reads xc by variable index xc[i-1], xc[i], xc[i+1]).",
           "params": [
             "xe"
@@ -523,6 +527,7 @@
               }
             }
           },
+          "defines": "nonuniform_cell_width",
           "description": "Finite-volume control widths from the node array: dxw[gi] = xe[gi+1] - xe[gi] over the x (cell) axis. A consuming model applies this to its `xe` to define its `dxw` observed. Aggregation index `gi` (distinct from a rule's `i`) for the same hygiene reason as nonuniform_cell_center.",
           "params": [
             "xe"
@@ -564,15 +569,34 @@
               "s": {
                 "from": "tracer"
               }
-            },
-            "reduce": "+"
+            }
           },
+          "defines": "tracer_column_total",
           "description": "Per-tracer column total sum_k u[k,s] dz[k] of a [lev, tracer] field, shape [tracer]: the finite-volume measure the per-tracer flux-form operators on this grid conserve, so for the prescribed-flux diffusion rule d/dt of it equals kdudz_top[s] - kdudz_bot[s] exactly (telescoping). The same sum as grids/column_nonuniform_1d/stencils/integral_lev_total applied to each column u[:, s]; `dz` is read by bare name as on the column grid. Aggregation index `gk`, not `k`, so it never captures a consuming rule's own aggregate index when inlined.",
           "params": [
             "u"
           ]
         },
         "varcoeff_face_laplacian_lev_flux_bc": {
+          "__esm_fixed_units": {
+            "args": [
+              {
+                "args": [
+                  "K",
+                  {
+                    "args": [
+                      "u"
+                    ],
+                    "op": "partial",
+                    "wrt": "lev"
+                  }
+                ],
+                "op": "*"
+              },
+              "lev"
+            ],
+            "op": "/"
+          },
           "body": {
             "args": [],
             "bindings": {
@@ -582,9 +606,17 @@
               "u": "u"
             },
             "name": "varcoeff_face_laplacian_lev_frame",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           },
-          "match": {
+          "defines": "partial",
+          "params": [
+            "u",
+            "K"
+          ],
+          "reference_only": true
+        },
+        "varcoeff_face_laplacian_lev_flux_bc_tracer": {
+          "__esm_fixed_units": {
             "args": [
               {
                 "args": [
@@ -593,35 +625,16 @@
                     "args": [
                       "u"
                     ],
-                    "op": "D",
+                    "op": "partial",
                     "wrt": "lev"
                   }
                 ],
                 "op": "*"
-              }
+              },
+              "lev"
             ],
-            "op": "D",
-            "wrt": "lev"
+            "op": "/"
           },
-          "params": [
-            "u",
-            "K"
-          ],
-          "priority": 10,
-          "where": {
-            "K": {
-              "shape": [
-                "lev_nodes"
-              ]
-            },
-            "u": {
-              "shape": [
-                "lev"
-              ]
-            }
-          }
-        },
-        "varcoeff_face_laplacian_lev_flux_bc_tracer": {
           "body": {
             "args": [],
             "bindings": {
@@ -631,45 +644,14 @@
               "u": "u"
             },
             "name": "varcoeff_face_laplacian_lev_tracer_frame",
-            "op": "apply_expression_template"
+            "op": "apply_operator"
           },
-          "match": {
-            "args": [
-              {
-                "args": [
-                  "K",
-                  {
-                    "args": [
-                      "u"
-                    ],
-                    "op": "D",
-                    "wrt": "lev"
-                  }
-                ],
-                "op": "*"
-              }
-            ],
-            "op": "D",
-            "wrt": "lev"
-          },
+          "defines": "partial",
           "params": [
             "u",
             "K"
           ],
-          "priority": 10,
-          "where": {
-            "K": {
-              "shape": [
-                "lev_nodes"
-              ]
-            },
-            "u": {
-              "shape": [
-                "lev",
-                "tracer"
-              ]
-            }
-          }
+          "reference_only": true
         },
         "varcoeff_face_laplacian_lev_frame": {
           "body": {
@@ -703,7 +685,7 @@
                   "u": "u"
                 },
                 "name": "varcoeff_face_laplacian_lev_interior",
-                "op": "apply_expression_template"
+                "op": "apply_operator"
               },
               {
                 "args": [
@@ -717,7 +699,7 @@
                           "u": "u"
                         },
                         "name": "interface_flux_K_lev",
-                        "op": "apply_expression_template"
+                        "op": "apply_operator"
                       },
                       "G_bot"
                     ],
@@ -746,7 +728,7 @@
                           "u": "u"
                         },
                         "name": "interface_flux_K_lev",
-                        "op": "apply_expression_template"
+                        "op": "apply_operator"
                       }
                     ],
                     "op": "-"
@@ -763,6 +745,7 @@
               }
             ]
           },
+          "defines": "varcoeff_face_laplacian_lev_frame",
           "params": [
             "u",
             "K",
@@ -794,7 +777,7 @@
                         "u": "u"
                       },
                       "name": "interface_flux_K_lev",
-                      "op": "apply_expression_template"
+                      "op": "apply_operator"
                     },
                     {
                       "args": [],
@@ -804,7 +787,7 @@
                         "u": "u"
                       },
                       "name": "interface_flux_K_lev",
-                      "op": "apply_expression_template"
+                      "op": "apply_operator"
                     }
                   ],
                   "op": "-"
@@ -830,6 +813,7 @@
               ]
             }
           },
+          "defines": "varcoeff_face_laplacian_lev_interior",
           "params": [
             "u",
             "K"
@@ -860,7 +844,7 @@
                         "u": "u"
                       },
                       "name": "interface_flux_K_lev_tracer",
-                      "op": "apply_expression_template"
+                      "op": "apply_operator"
                     },
                     {
                       "args": [],
@@ -871,7 +855,7 @@
                         "u": "u"
                       },
                       "name": "interface_flux_K_lev_tracer",
-                      "op": "apply_expression_template"
+                      "op": "apply_operator"
                     }
                   ],
                   "op": "-"
@@ -901,6 +885,7 @@
               }
             }
           },
+          "defines": "varcoeff_face_laplacian_lev_interior_tracer",
           "params": [
             "u",
             "K"
@@ -950,7 +935,7 @@
                   "u": "u"
                 },
                 "name": "varcoeff_face_laplacian_lev_interior_tracer",
-                "op": "apply_expression_template"
+                "op": "apply_operator"
               },
               {
                 "args": [
@@ -970,7 +955,7 @@
                             "u": "u"
                           },
                           "name": "interface_flux_K_lev_tracer",
-                          "op": "apply_expression_template"
+                          "op": "apply_operator"
                         },
                         {
                           "args": [
@@ -1028,7 +1013,7 @@
                             "u": "u"
                           },
                           "name": "interface_flux_K_lev_tracer",
-                          "op": "apply_expression_template"
+                          "op": "apply_operator"
                         }
                       ],
                       "op": "-"
@@ -1056,6 +1041,7 @@
               }
             ]
           },
+          "defines": "varcoeff_face_laplacian_lev_tracer_frame",
           "params": [
             "u",
             "K",

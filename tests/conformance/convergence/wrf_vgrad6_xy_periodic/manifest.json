@@ -1,0 +1,36 @@
+{
+  "category": "convergence",
+  "version": "1.0",
+  "case": "wrf_vgrad6_xy_periodic",
+  "description": "Observed-order sweep for grids/wrf_arw_c/rules/wrf_vgrad6_x_periodic and rules/wrf_vgrad6_y_periodic driven by problems/wrf_vgrad6_xy_periodic.esm (NX = NY open, NLEV = 1): the forced-steady sin(2 pi x) + sin(2 pi y) drifts only by the two operators' truncation, the centred sixth-order difference's -(dx^6/140) seventh derivative, O(dx^6). The drift is the sum of an x part and a y part, so both rules, their wrapped seam points included, are pinned by the golden errors. NX = NY <= 64 keeps the L2 error at t = 0.1 above the integrators' tolerances.",
+  "problem": "../../../../problems/wrf_vgrad6_xy_periodic.esm",
+  "model": "WrfVgrad6XYPeriodic",
+  "grid": "wrf_arw_c",
+  "resolutions": [
+    { "n": 8, "bindings": { "NX": 8, "NY": 8 } },
+    { "n": 16, "bindings": { "NX": 16, "NY": 16 } },
+    { "n": 32, "bindings": { "NX": 32, "NY": 32 } },
+    { "n": 64, "bindings": { "NX": 64, "NY": 64 } }
+  ],
+  "norms": ["L2_error", "Linf_error"],
+  "assert_time": 0.1,
+  "expected_order": 6.0,
+  "order_tolerance": 0.3,
+  "reference_binding": "julia",
+  "bindings_required": ["julia", "rust"],
+  "scope_excluded": {
+    "go": "rewrite-only port; no makearray lowering / simulator",
+    "typescript": "rewrite-only port; no makearray lowering / simulator"
+  },
+  "tolerances": { "error_vs_golden_rtol": 0.0001, "error_vs_golden_atol": 1e-12 },
+  "blocked_upstream_bindings": {
+    "python": "Measured 2026-12-02 against EarthSciAST main 701377c65: earthsci_ast rejects the problem before simulating with `array_shape_mismatch: Operand 'U' of the array-level expression for 'f' is declared over index set 'x_stag', which 'f' is not shaped over` (and the same for V over y_stag). Its structural shape check runs on the PRE-lowering equation, where the advective product U * partial(f, x) mixes the face set x_stag with the point set x; after the esm-spec 9.6.3 rewrite the term is wrf_vgrad6_x_periodic's makearray over [x, y, lev_nodes], which julia and rust accept and evaluate (their errors match the golden). The python conformance job is also disabled on main for runtime (.github/workflows/conformance.yml). Re-arm once the shape check runs on the lowered equations."
+  },
+  "integrators": {
+    "julia": { "algorithm": "Tsit5", "reltol": 1e-12, "abstol": 1e-14 },
+    "python": { "method": "LSODA", "rtol": 1e-12, "atol": 1e-14 },
+    "rust": { "solver": "Erk", "reltol": 1e-12, "abstol": 1e-14 }
+  },
+  "golden": "golden/errors.json",
+  "status": "active"
+}

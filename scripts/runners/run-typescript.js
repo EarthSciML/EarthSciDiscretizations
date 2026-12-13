@@ -178,15 +178,15 @@ function discoverManifests (category, files) {
 
 // The prose-free structural gates (mirrors run-julia.jl).
 //
-// NOTE (ESS 0.9.0, esd:duo migration): surviving `apply_expression_template`
+// NOTE (ESS 0.9.0, esd:duo migration): surviving `apply_operator`
 // nodes are NO LONGER a violation. Since the Option B reference-preserving
 // switch (EarthSciAST commit aff96f29, esm 0.9.0) the loader does not inline
 // match-less template bodies — a reference "denotes its expansion" and the
 // engine treats it as a leaf (esm-spec §9.6.4). Because `match` patterns may
-// not contain `apply_expression_template` (§9.6.1), every surviving apply is a
+// not contain `apply_operator` (§9.6.1), every surviving apply is a
 // resolved match-less leaf, not an un-fired rule; a dangling apply to an
 // unknown template is already rejected upstream by resolveTemplateMachinery.
-// A model's retained `expression_templates` registry is NOT walked. Option
+// A model's retained `operators` registry is NOT walked. Option
 // B materializes each component's referenced templates into it, and a
 // rule's `match` pattern is a PATTERN — `D(f, x)` there is what the rule
 // fires ON, not an operator that survived lowering. §9.6.3 constraint 6
@@ -197,7 +197,7 @@ function discoverManifests (category, files) {
 // position — so this clause has never once caught a real unlowered operator
 // here, while failing every case that uses a spatial-D rule. Upstream
 // already skips registries the same way (`_EXPR_TEMPLATES_SKIP` in Python,
-// the `expression_templates` continue in Julia), and the real gate in
+// the `operators` continue in Julia), and the real gate in
 // tree_walk/compile.jl never walks one.
 function unloweredViolations (node, acc) {
   if (Array.isArray(node)) {
@@ -205,13 +205,14 @@ function unloweredViolations (node, acc) {
   } else if (node !== null && typeof node === 'object') {
     const op = String(node.op || '')
     if (op === 'grad' || op === 'div' || op === 'laplacian') acc.push(`unlowered ${op}`)
+    if (op === 'partial') acc.push(`unlowered partial (wrt=${node.wrt})`)
     if (op === 'D' && String(node.wrt || 't') !== 't') {
       acc.push(`unlowered spatial D (wrt=${node.wrt})`)
     }
     for (const [k, v] of Object.entries(node)) {
       // `metadata`: prose may cite op names.
-      // `expression_templates`: see the note above this function.
-      if (k === 'metadata' || k === 'expression_templates') continue
+      // `operators`, and `expression_templates` (its pre-esm-2.4.0 alias): see the note above this function.
+      if (k === 'metadata' || k === 'operators' || k === 'expression_templates') continue
       unloweredViolations(v, acc)
     }
   }
@@ -232,7 +233,7 @@ function runAst (outputDir, files, verbose) {
       for (const model of Object.values(doc.models || {})) {
         const stripped = Object.fromEntries(
           Object.entries(model).filter(
-            ([k]) => k !== 'metadata' && k !== 'expression_templates'))
+            ([k]) => k !== 'metadata' && k !== 'operators' && k !== 'expression_templates'))
         unloweredViolations(stripped, violations)
       }
       if (violations.length > 0) {
