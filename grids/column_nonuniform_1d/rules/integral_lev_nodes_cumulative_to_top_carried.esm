@@ -1,0 +1,108 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "integral_lev_nodes_cumulative_to_top_carried",
+  "description": "Cumulative integral from each INTERFACE to the MODEL TOP of a field that carries a leading non-vertical axis: lowers integral(f, var: lev, lower: lev_nodes, upper: z_top) -- the lower bound literally the interface axis name, 'from the coordinate of the current interface' -- with f a [carrier, lev] field to the interface field G[c,kn] = sum_{j>=kn} f[c,j] dz[j] over kn in lev_nodes (shape [carrier, lev_nodes]): the inclusive suffix scan of rules/integral_lev_nodes_cumulative_to_top carried along the leading axis, G[c,1] the whole column, G[c,NLEV+1] = 0 the empty suffix at the top interface. The parent rule (and every integral rule on this grid) is match-scoped to a BARE lev-shaped integrand (esm-spec 9.6.3), so a multi-axis integrand needs this carried form. THE BODY IS THE FLAT FILTER-FAQ SCAN, NOT THE PARENT'S MAKERRAY-OVER-STENCILS LAYOUT: lifting the [lev]-shaped suffix stencil per carrier would nest an aggregate inside this rule's faq body, which the native compiler refuses (compiler_refused_rule); its summand f[c,j] dz[j] is the pointwise template stencils/integral_lev_carried_layer_term (shared by the three carried integral rules, with w = dz), and the flat per-(carrier, interface) scan is the same inclusive suffix with the carrier axis carried, O(NLEV^2) -- trivial for the columns it serves (NLEV = 2..75). The scan is exactly the Fortran top-down suffix accumulation it lowers: the CLM snow overburden burden(c) = burden(c) + wx accumulated top-down over the snow layers (SnowHydrologyMod.F90:2051-2053), the wind-drift pseudo-depth zpseudo of WindDriftCompaction (:3936-3946), and the CISM DIVA interface-to-bed sigma integral omega_k(k) = sum_{k'=k..nz-1} sig_mid(k')/efvs(k') dsigma(k') (glissade_velo_higher.F90:5627-5653) -- any interface-to-top running integral of a field bundle. Free-name contract (resolved in the consuming model, esm-spec 9.6.8): the layer measure `dz` and the top bound free name `z_top` -- the same names the parent rule reads -- REBINDABLE at the import edge (e.g. {dz: h} to integrate against another monotone layer measure); the bound carries no numeric weight in the lowering (esm-spec 4.2). The carrier axis is declared HERE (NCARRIER metaparameter, carrier index set) and renamed at the import edge (esm-spec 9.7.7) -- {carrier: column} for the CLM snow-column bundle -- with the parent grid's NLEV bound alongside. Whole layers only, so every layer is integrated exactly by the midpoint rule, as in the parent rule.",
+  "license": "MIT",
+  "tags": [
+   "esd:rule",
+   "family:finite_volume",
+   "grid:column_nonuniform_1d",
+   "op:integral",
+   "order:2",
+   "stencil_width:1",
+   "bc:none",
+   "spec:9.6.8",
+   "axes:lev_nodes"
+  ],
+  "references": [
+   {
+    "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids)."
+   },
+   {
+    "citation": "Davis, P. J. and Rabinowitz, P. (1984). Methods of Numerical Integration, 2nd ed. Academic Press. Section 2.1 (the midpoint rule and its error)."
+   }
+  ]
+ },
+ "metaparameters": {
+  "NCARRIER": {
+   "type": "integer",
+   "default": 1,
+   "description": "Number of members of the leading carrier axis (columns of a column bundle, bands of an opacity bundle, species of a tracer bundle)."
+  }
+ },
+ "index_sets": {
+  "carrier": {
+   "kind": "interval",
+   "size": "NCARRIER"
+  }
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  },
+  {
+   "ref": "../stencils/integral_lev_carried_layer_term.esm"
+  }
+ ],
+ "operators": {
+  "integral_lev_nodes_cumulative_to_top_carried": {
+   "params": [
+    "f"
+   ],
+   "priority": 10,
+   "match": {
+    "op": "integral",
+    "args": [
+     "f"
+    ],
+    "var": "lev",
+    "lower": "lev_nodes",
+    "upper": "z_top"
+   },
+   "where": {
+    "f": {
+     "shape": [
+      "carrier",
+      "lev"
+     ]
+    }
+   },
+   "body": {
+    "op": "faq",
+    "output_idx": [
+     "c",
+     "k"
+    ],
+    "reduce": "+",
+    "args": [
+     "f"
+    ],
+    "ranges": {
+     "c": {
+      "from": "carrier"
+     },
+     "k": {
+      "from": "lev_nodes"
+     },
+     "j": {
+      "from": "lev"
+     }
+    },
+    "filter": {
+     "op": ">=",
+     "args": [
+      "j",
+      "k"
+     ]
+    },
+    "expr": {
+     "op": "apply_operator",
+     "args": [],
+     "name": "integral_lev_carried_layer_term",
+     "bindings": { "f": "f", "w": "dz", "c": "c", "j": "j" }
+    }
+   }
+  }
+ }
+}

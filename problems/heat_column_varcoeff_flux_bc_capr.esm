@@ -1,0 +1,409 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "heat_column_varcoeff_flux_bc_capr",
+  "description": "Numeric driver for the capr-weighted-top-row flux-bc Laplacian rule of grids/column_nonuniform_1d (varcoeff_face_laplacian_lev_flux_bc_capr, priority 11): the conservative finite-volume lowering of D(K*D(u, lev), lev) whose TOP layer divergence is integrated over the capr-weighted trapezoid M = 0.5*(ze[NLEV+1] - zc[NLEV] + capr*(ze[NLEV+1] - zc[NLEV-1])) instead of the layer thickness dz[NLEV] -- the CLM Crank-Nicolson top-row measure of SoilTemperatureMod.F90:1895. The exemplar is hand-derivable in exact IEEE arithmetic: NLEV = 3 unit layers (ze = [0,1,2,3], zc = [0.5,1.5,2.5], dz = [1,1,1]) with u = [1,2,3], interface coefficients K = [2,3,4,5], the prescribed fluxes kdudz_bot = 1/2 and kdudz_top = 4 + 7/16 (4.4375, chosen so the top-row quotient is exactly 1), and capr = 1/4: the interface fluxes G[2] = 3*(2-1)/(1.5-0.5) = 3 and G[3] = 4*(3-2)/(2.5-1.5) = 4 give L u[1] = (3 - 1/2)/1 = 2.5, L u[2] = (4-3)/1 = 1 and L u[3] = (4.4375 - 4)/M with M = 0.5*(0.5 + 1.5/4) = 7/16, so L u[3] = 1 -- every expected value dyadic, asserted at rel 1e-12. A second model (PlainFluxBC) applies the plain varcoeff_face_laplacian_lev_flux_bc rule to the SAME inputs: only the top row differs (L u[3] = 0.4375 = (4.4375-4)/dz[3]), pinning the exact sense in which the capr rule generalizes the top-row measure while sharing every other row. A third model (BothFluxBC) imports BOTH rules, the plain one first, and asserts the capr top row L u[3] = 1 (not the plain 0.4375): the priority-11 capr rule wins over the declaration-order tie-break.",
+  "license": "MIT",
+  "tags": [
+   "esd:problem",
+   "grid:column_nonuniform_1d",
+   "equation:heat"
+  ],
+  "references": [
+   {
+    "citation": "CLM5.0/CTSM SoilTemperatureMod.F90: SetMatrix_Snow (top row), ComputeHeatDiffFluxAndFactor (the capr-weighted measure `fact`, :1895); clm_varcon capr = 0.34.",
+    "url": "https://github.com/ESCOMP/CTSM"
+   },
+   {
+    "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids and conservative flux forms)."
+   }
+  ]
+ },
+ "metaparameters": {
+  "NLEV": {
+   "type": "integer",
+   "default": 3,
+   "description": "Number of layers of the exemplar column, [-]"
+  }
+ },
+ "index_sets": {
+  "lev": {
+   "kind": "interval",
+   "size": "NLEV"
+  },
+  "lev_nodes": {
+   "kind": "interval",
+   "size": {
+    "op": "+",
+    "args": [
+     "NLEV",
+     1
+    ]
+   }
+  }
+ },
+ "models": {
+  "CaprFluxBC": {
+   "operator_imports": [
+    {
+     "ref": "../grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc_capr.esm",
+     "bindings": {
+      "NLEV": "NLEV"
+     }
+    }
+   ],
+   "variables": {
+    "u": {
+     "type": "parameter",
+     "units": "K",
+     "shape": [
+      "lev"
+     ],
+     "description": "The temperature profile [1,2,3] K",
+     "default": [
+      1.0,
+      2.0,
+      3.0
+     ]
+    },
+    "K": {
+     "type": "parameter",
+     "units": "W/m/K",
+     "shape": [
+      "lev_nodes"
+     ],
+     "description": "The interface coefficients [2,3,4,5] W/m/K",
+     "default": [
+      2.0,
+      3.0,
+      4.0,
+      5.0
+     ]
+    },
+    "ze": {
+     "type": "parameter",
+     "units": "m",
+     "shape": [
+      "lev_nodes"
+     ],
+     "description": "The interface coordinates [0,1,2,3] m",
+     "default": [
+      0.0,
+      1.0,
+      2.0,
+      3.0
+     ]
+    },
+    "zc": {
+     "type": "parameter",
+     "units": "m",
+     "shape": [
+      "lev"
+     ],
+     "description": "The layer-centre coordinates [0.5,1.5,2.5] m",
+     "default": [
+      0.5,
+      1.5,
+      2.5
+     ]
+    },
+    "dz": {
+     "type": "parameter",
+     "units": "m",
+     "shape": [
+      "lev"
+     ],
+     "description": "The layer thicknesses [1,1,1] m",
+     "default": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "kdudz_bot": {
+     "type": "parameter",
+     "units": "W/m^2",
+     "description": "Prescribed bottom-face flux 0.5 W/m2",
+     "default": 0.5
+    },
+    "kdudz_top": {
+     "type": "parameter",
+     "units": "W/m^2",
+     "description": "Prescribed top-face flux 4.4375 = 4 + 7/16 W/m2 (the 7/16 top-row numerator chosen so the top-row quotient is exactly 1)",
+     "default": 4.4375
+    },
+    "capr": {
+     "type": "parameter",
+     "units": "1",
+     "description": "The top-row trapezoid weight 0.25 (0.34 in CLM)",
+     "default": 0.25
+    },
+    "L": {
+     "type": "unknown",
+     "units": "W/m^3",
+     "shape": [
+      "lev"
+     ],
+     "description": "The lowered divergence D(K*D(u, lev), lev): interior and bottom rows as in the plain flux_bc rule, the top row divided by the capr-weighted measure M."
+    }
+   },
+   "equations": [
+    {
+     "lhs": "L",
+     "rhs": {
+      "op": "partial",
+      "args": [
+       {
+        "op": "*",
+        "args": [
+         "K",
+         {
+          "op": "partial",
+          "args": [
+           "u"
+          ],
+          "wrt": "lev"
+         }
+        ]
+       }
+      ],
+      "wrt": "lev"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "capr_top_row",
+     "description": "Instant gate for the capr-weighted lowering: L = [2.5, 1, 1] -- the interior and bottom rows coincide with the plain rule, the top row uses M = 7/16; all expected values dyadic, exact in IEEE double arithmetic.",
+     "time_span": {
+      "start": 0.0,
+      "end": 0.0
+     },
+     "tolerance": {
+      "rel": 1e-12
+     },
+     "assertions": [
+      {
+       "variable": "L",
+       "time": 0.0,
+       "expected": 2.5,
+       "coords": {
+        "lev": 1
+       }
+      },
+      {
+       "variable": "L",
+       "time": 0.0,
+       "expected": 1.0,
+       "coords": {
+        "lev": 2
+       }
+      },
+      {
+       "variable": "L",
+       "time": 0.0,
+       "expected": 1.0,
+       "coords": {
+        "lev": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "PlainFluxBC": {
+   "operator_imports": [
+    {
+     "ref": "../grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc.esm",
+     "bindings": {
+      "NLEV": "NLEV"
+     }
+    }
+   ],
+   "variables": {
+    "u": {
+     "type": "parameter",
+     "units": "K",
+     "shape": [
+      "lev"
+     ],
+     "description": "The temperature profile [1,2,3] K",
+     "default": [
+      1.0,
+      2.0,
+      3.0
+     ]
+    },
+    "K": {
+     "type": "parameter",
+     "units": "W/m/K",
+     "shape": [
+      "lev_nodes"
+     ],
+     "description": "The interface coefficients [2,3,4,5] W/m/K",
+     "default": [
+      2.0,
+      3.0,
+      4.0,
+      5.0
+     ]
+    },
+    "zc": {
+     "type": "parameter",
+     "units": "m",
+     "shape": [
+      "lev"
+     ],
+     "description": "The layer-centre coordinates [0.5,1.5,2.5] m",
+     "default": [
+      0.5,
+      1.5,
+      2.5
+     ]
+    },
+    "dz": {
+     "type": "parameter",
+     "units": "m",
+     "shape": [
+      "lev"
+     ],
+     "description": "The layer thicknesses [1,1,1] m",
+     "default": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "kdudz_bot": {
+     "type": "parameter",
+     "units": "W/m^2",
+     "description": "Prescribed bottom-face flux 0.5 W/m2",
+     "default": 0.5
+    },
+    "kdudz_top": {
+     "type": "parameter",
+     "units": "W/m^2",
+     "description": "Prescribed top-face flux 4.4375 W/m2",
+     "default": 4.4375
+    },
+    "L": {
+     "type": "unknown",
+     "units": "W/m^3",
+     "shape": [
+      "lev"
+     ],
+     "description": "The plain flux_bc lowering of the same compound: every row as in the capr model except the top row, divided by dz[3] = 1 instead of M."
+    }
+   },
+   "equations": [
+    {
+     "lhs": "L",
+     "rhs": {
+      "op": "partial",
+      "args": [
+       {
+        "op": "*",
+        "args": [
+         "K",
+         {
+          "op": "partial",
+          "args": [
+           "u"
+          ],
+          "wrt": "lev"
+         }
+        ]
+       }
+      ],
+      "wrt": "lev"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "plain_top_row_contrast",
+     "description": "Instant gate for the plain flux_bc rule on the SAME inputs: L = [2.5, 1, 0.4375] -- the top row (kdudz_top - G[3])/dz[3] = 0.4375/1 differs from the capr model's 1 exactly in the top-row measure, pinning the contrast the priority-11 capr rule exists for.",
+     "time_span": {
+      "start": 0.0,
+      "end": 0.0
+     },
+     "tolerance": {
+      "rel": 1e-12
+     },
+     "assertions": [
+      {
+       "variable": "L",
+       "time": 0.0,
+       "expected": 2.5,
+       "coords": {
+        "lev": 1
+       }
+      },
+      {
+       "variable": "L",
+       "time": 0.0,
+       "expected": 1.0,
+       "coords": {
+        "lev": 2
+       }
+      },
+      {
+       "variable": "L",
+       "time": 0.0,
+       "expected": 0.4375,
+       "coords": {
+        "lev": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "BothFluxBC": {
+   "operator_imports": [
+    {
+     "ref": "../grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc.esm",
+     "bindings": { "NLEV": "NLEV" }
+    },
+    {
+     "ref": "../grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc_capr.esm",
+     "bindings": { "NLEV": "NLEV" }
+    }
+   ],
+   "variables": {
+    "u": { "type": "parameter", "units": "K", "shape": ["lev"], "description": "The temperature profile [1,2,3] K", "default": [1.0, 2.0, 3.0] },
+    "K": { "type": "parameter", "units": "W/m/K", "shape": ["lev_nodes"], "description": "The interface coefficients [2,3,4,5] W/m/K", "default": [2.0, 3.0, 4.0, 5.0] },
+    "ze": { "type": "parameter", "units": "m", "shape": ["lev_nodes"], "description": "The interface coordinates [0,1,2,3] m", "default": [0.0, 1.0, 2.0, 3.0] },
+    "zc": { "type": "parameter", "units": "m", "shape": ["lev"], "description": "The layer-centre coordinates [0.5,1.5,2.5] m", "default": [0.5, 1.5, 2.5] },
+    "dz": { "type": "parameter", "units": "m", "shape": ["lev"], "description": "The layer thicknesses [1,1,1] m", "default": [1.0, 1.0, 1.0] },
+    "kdudz_bot": { "type": "parameter", "units": "W/m^2", "description": "Prescribed bottom-face flux 0.5 W/m2", "default": 0.5 },
+    "kdudz_top": { "type": "parameter", "units": "W/m^2", "description": "Prescribed top-face flux 4.4375 W/m2", "default": 4.4375 },
+    "capr": { "type": "parameter", "units": "1", "description": "The top-row trapezoid weight 0.25 (0.34 in CLM)", "default": 0.25 },
+    "L": { "type": "unknown", "units": "W/m^3", "shape": ["lev"], "description": "The lowered divergence with BOTH flux-bc rules in scope: the priority-11 capr rule must win, so the top row is divided by M = 7/16, not dz[3]." }
+   },
+   "equations": [
+    {
+     "lhs": "L",
+     "rhs": {
+      "op": "partial",
+      "args": [{ "op": "*", "args": ["K", { "op": "partial", "args": ["u"], "wrt": "lev" }] }],
+      "wrt": "lev"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "capr_wins_over_plain",
+     "description": "Precedence gate: the plain flux_bc rule (priority 10) is imported FIRST, so the esm-spec 9.6.3 declaration-order tie-break alone would pick it; the capr rule (priority 11) must win on priority. L[3] = (4.4375 - 4)/M = 1 with M = 7/16 (the plain rule would give 0.4375); the shared rows L[1] = 2.5 and L[2] = 1 are pinned too. Dyadic, exact in IEEE double arithmetic.",
+     "time_span": { "start": 0.0, "end": 0.0 },
+     "tolerance": { "rel": 1e-12 },
+     "assertions": [
+      { "variable": "L", "time": 0.0, "expected": 2.5, "coords": { "lev": 1 } },
+      { "variable": "L", "time": 0.0, "expected": 1.0, "coords": { "lev": 2 } },
+      { "variable": "L", "time": 0.0, "expected": 1.0, "coords": { "lev": 3 } }
+     ]
+    }
+   ]
+  }
+ }
+}

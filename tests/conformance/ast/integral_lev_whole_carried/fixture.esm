@@ -1,0 +1,44 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "integral_lev_whole_carried_ast_fixture",
+    "description": "AST-expansion conformance fixture for grids/column_nonuniform_1d/rules/integral_lev_whole_carried: a minimal consuming model binding NLEV=8 and NCARRIER=2 at the import edge, declaring an integrand bundle f (shape [carrier, lev]; the carrier axis is the rule's own, used under its authored name) and the observed F = integral(f, var: lev, lower: z_sfc, upper: z_top), the per-carrier whole-column integral. The integral match must fire through the fixpoint (where f: [carrier, lev]) and lower to the rule's flat faq reduction over carrier and lev whose summand is a reference to the pointwise template stencils/integral_lev_carried_layer_term bound at w = dz. The model follows the grid's EDGE-ARRAY contract at NLEV=8: it takes the 9-interface quadratic-stretch array ze from the grid's shared fixture library mesh/mms_column.esm and derives dz = column_cell_thickness(ze) (esm-spec 9.6.4 reference-preserving form: template bodies stay uninlined in the registry). The golden pins the byte-identical post-lowering AST across bindings.",
+    "license": "MIT",
+    "tags": ["conformance", "ast", "grid:column_nonuniform_1d", "rule:integral_lev_whole_carried"]
+  },
+  "models": {
+    "IntegralLevWholeCarriedAst": {
+      "operator_imports": [
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/integral_lev_whole_carried.esm",
+          "bindings": { "NLEV": 8, "NCARRIER": 2 }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/mesh/mms_column.esm",
+          "bindings": { "NLEV": 8 }
+        }
+      ],
+      "variables": {
+        "w": { "type": "unknown", "units": "1", "shape": ["carrier"], "description": "Accumulator state, dw/dt = F." },
+        "F": { "type": "unknown", "units": "1", "shape": ["carrier"], "description": "The per-carrier whole-column integral." },
+        "f": { "type": "parameter", "units": "1/m", "shape": ["carrier", "lev"], "description": "Integrand bundle (one column per carrier)." },
+        "ze": { "type": "unknown", "units": "m", "shape": ["lev_nodes"], "description": "Interface coordinates of the grid's shared MMS test column mms_column_ze (mesh/mms_column.esm) at NLEV=8." },
+        "z_sfc": { "type": "unknown", "units": "m", "description": "Surface coordinate ze[1]: the ground lower-bound name the rule matches literally." },
+        "z_top": { "type": "unknown", "units": "m", "description": "Top coordinate ze[9]: the ground upper-bound name the rule matches literally." },
+        "dz": { "type": "unknown", "units": "m", "shape": ["lev"], "description": "Layer thicknesses, grid-derived by applying column_cell_thickness to ze." }
+      },
+      "equations": [
+        { "lhs": { "op": "ic", "args": ["w"] }, "rhs": 0.0 },
+        { "lhs": { "op": "D", "args": ["w"], "wrt": "t" }, "rhs": "F" },
+        {
+          "lhs": "F",
+          "rhs": { "op": "integral", "args": ["f"], "var": "lev", "lower": "z_sfc", "upper": "z_top" }
+        },
+        { "lhs": "ze", "rhs": { "op": "apply_operator", "args": [], "name": "mms_column_ze", "bindings": {} } },
+        { "lhs": "z_sfc", "rhs": { "op": "index", "args": ["ze", 1] } },
+        { "lhs": "z_top", "rhs": { "op": "index", "args": ["ze", 9] } },
+        { "lhs": "dz", "rhs": { "op": "apply_operator", "args": [], "name": "column_cell_thickness", "bindings": { "ze": "ze" } } }
+      ]
+    }
+  }
+}

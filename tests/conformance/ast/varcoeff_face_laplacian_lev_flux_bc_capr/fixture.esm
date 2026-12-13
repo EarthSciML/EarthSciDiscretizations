@@ -1,0 +1,172 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "varcoeff_face_laplacian_lev_flux_bc_capr_ast_fixture",
+    "description": "AST-expansion conformance fixture for grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc_capr: a minimal consuming model binding NLEV=8 at the import edge, writing du/dt = D(K*D(u, wrt: lev), wrt: lev) with the coefficient K declared on the interfaces (shape [lev_nodes]), the two prescribed-flux free names kdudz_bot / kdudz_top and the top-row weight capr as parameters. The compound match must fire through the fixpoint (priority 11, where u: [lev], K: [lev_nodes]) and lower to the rule's body, a reference to the grid's shared three-region layout rules/varcoeff_face_laplacian_lev_frame with G_bot / G_top bound to kdudz_bot / kdudz_top and the top-layer measure M_top bound to the pointwise template stencils/capr_top_row_measure applied at z_face = ze[9], z_c = zc[8], z_c_below = zc[7] (the plain flux_bc case binds M_top = dz[8] instead). The model follows the grid's EDGE-ARRAY contract at NLEV=8: it takes the 9-interface quadratic-stretch array ze from the grid's shared fixture library mesh/mms_column.esm and derives zc = column_cell_center(ze), dz = column_cell_thickness(ze) (esm-spec 9.6.4 reference-preserving form: template bodies stay uninlined in the registry). The golden pins the byte-identical post-lowering AST across bindings.",
+    "license": "MIT",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:column_nonuniform_1d",
+      "rule:varcoeff_face_laplacian_lev_flux_bc_capr"
+    ]
+  },
+  "models": {
+    "VarcoeffFaceLaplacianLevCaprAst": {
+      "operator_imports": [
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/varcoeff_face_laplacian_lev_flux_bc_capr.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/mesh/mms_column.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        }
+      ],
+      "variables": {
+        "u": {
+          "type": "unknown",
+          "units": "K",
+          "shape": [
+            "lev"
+          ],
+          "description": "Temperature field over the lev index set."
+        },
+        "K": {
+          "type": "unknown",
+          "units": "m^2/s",
+          "shape": [
+            "lev_nodes"
+          ],
+          "description": "Interface diffusivity 1 + ze."
+        },
+        "kdudz_bot": {
+          "type": "parameter",
+          "units": "K m/s",
+          "default": 0.0,
+          "description": "Prescribed K du/dz on the surface interface (the rule's free name)."
+        },
+        "kdudz_top": {
+          "type": "parameter",
+          "units": "K m/s",
+          "default": 0.0,
+          "description": "Prescribed K du/dz on the top interface (the rule's free name)."
+        },
+        "ze": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev_nodes"
+          ],
+          "description": "Interface coordinates of the quadratic-stretch column at NLEV=8, ze[kn] = 0.6 ((kn-1)/8) + 0.4 ((kn-1)/8)^2 for kn=1..9: the grid's shared MMS test column mms_column_ze (mesh/mms_column.esm), bound at NLEV=8 at its import edge."
+        },
+        "zc": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer centres, grid-derived by applying column_cell_center to ze."
+        },
+        "capr": {
+          "type": "parameter",
+          "units": "1",
+          "default": 0.34,
+          "description": "The capr top-row weight (the rule's free name; 0.34 as in CLM clm_varcon)."
+        },
+        "dz": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer thicknesses, grid-derived by applying column_cell_thickness to ze."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "u"
+            ]
+          },
+          "rhs": 0.0
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "u"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "partial",
+            "args": [
+              {
+                "op": "*",
+                "args": [
+                  "K",
+                  {
+                    "op": "partial",
+                    "args": [
+                      "u"
+                    ],
+                    "wrt": "lev"
+                  }
+                ]
+              }
+            ],
+            "wrt": "lev"
+          }
+        },
+        {
+          "lhs": "K",
+          "rhs": {
+            "op": "+",
+            "args": [
+              1.0,
+              "ze"
+            ]
+          }
+        },
+        {
+          "lhs": "ze",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "mms_column_ze",
+            "bindings": {}
+          }
+        },
+        {
+          "lhs": "zc",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_center",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        },
+        {
+          "lhs": "dz",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_thickness",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
