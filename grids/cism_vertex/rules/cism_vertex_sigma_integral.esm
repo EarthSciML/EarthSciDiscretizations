@@ -1,0 +1,149 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "cism_vertex_sigma_integral",
+  "description": "Whole-column sigma integral of a [lev,i,j] field at the cell centers: lowers integral(f, var: lev, lower: z_sfc, upper: z_top) with f a layer field of the 2-D vertex grid to the per-cell composite midpoint sum sum_l f[l,i,j]*dz[l] over the consumer's free-name layer measure dz (the dimensionless sigma layer widths dsigma[l] = sigma[l+1] - sigma[l] of grids/cism_vertex/grid.esm column_cell_thickness). This is the exact stencil of the Fortran vertical average of the effective viscosity at each quadrature point, efvs_qp_vertavg = sum_k efvs_qp(k,p)*(sigma(k+1) - sigma(k)) (glissade_velo_higher.F90:5366-5369, applied per cell to the quad-point-mean layer viscosities by the stage-2 DIVA model); the physical column integral carries the thickness factor in the model (etaH = thck*integral(efvs, ...)), not in the measure, matching the omega integrals of the DIVA model (glissade_velo_higher.F90:5655-5661). The ESD column_nonuniform_1d integral rules cannot lower this node (their where clause requires a [lev]-shaped integrand; the ESD integral rules and the free-name bounds contract are otherwise identical - z_sfc/z_top and the dz measure), so the field form lives here. Implementation notes (probed): the per-cell reduce faq materializes its output over the halo and reads the const-array integrand at the ghost cells, so the body carries the explicit 1-based ranges on ALL axes (i, j and the reduce axis l, the ESD NLEV-style binding convention) and the in-range guard on i/j (a guarded read is not performed, esm-spec 5.5.5; the ghost cells then take the 0 of the guard's false branch, exactly the zero-ghost value the stencil needs). The reduce axis is spelled as the explicit range [1, NLAYERS], NOT the `from` index-set form (probed: the `from` form adds a spurious term in the per-cell reduce). ESD PR candidate: a [lev, i, j] whole-column integral rule for the cartesian grids.",
+  "license": "MIT",
+  "tags": [
+   "esd:rule",
+   "family:finite_volume",
+   "grid:cism_vertex",
+   "op:integral",
+   "axes:i,j,lev",
+   "order:2",
+   "stencil_width:1",
+   "bc:none",
+   "spec:9.6.8"
+  ],
+  "references": [
+   {
+    "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_velo_higher.F90 compute_element_matrix (F90:8171-8181) and the assembly loop (F90:5336-5407)."
+   },
+   {
+    "citation": "Goldberg, D. N. (2011). A variationally derived, depth-integrated approximation for a full-Stokes ice sheet model. Journal of Glaciology, 57(204), 717-728. Eq. 37 (the depth-integrated momentum balance) and eq. 40-41 (the effective basal friction)."
+   },
+   {
+    "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids and conservative flux forms)."
+   }
+  ]
+ },
+ "operator_imports": [
+  {
+   "ref": "../grid.esm"
+  }
+ ],
+ "operators": {
+  "cism_vertex_sigma_integral": {
+   "description": "Whole-column sigma integral of a [lev,i,j] field at the cell centers: lowers integral(f, var: lev, lower: z_sfc, upper: z_top) with f a layer field of the 2-D vertex grid to the per-cell composite midpoint sum sum_l f[l,i,j]*dz[l] over the consumer's free-name layer measure dz (the dimensionless sigma layer widths dsigma[l] = sigma[l+1] - sigma[l] of grids/cism_vertex/grid.esm column_cell_thickness). This is the exact stencil of the Fortran vertical average of the effective viscosity at each quadrature point, efvs_qp_vertavg = sum_k efvs_qp(k,p)*(sigma(k+1) - sigma(k)) (glissade_velo_higher.F90:5366-5369, applied per cell to the quad-point-mean layer viscosities by the stage-2 DIVA model); the physical column integral carries the thickness factor in the model (etaH = thck*integral(efvs, ...)), not in the measure, matching the omega integrals of the DIVA model (glissade_velo_higher.F90:5655-5661). The ESD column_nonuniform_1d integral rules cannot lower this node (their where clause requires a [lev]-shaped integrand; the ESD integral rules and the free-name bounds contract are otherwise identical - z_sfc/z_top and the dz measure), so the field form lives here. Implementation notes (probed): the per-cell reduce faq materializes its output over the halo and reads the const-array integrand at the ghost cells, so the body carries the explicit 1-based ranges on ALL axes (i, j and the reduce axis l, the ESD NLEV-style binding convention) and the in-range guard on i/j (a guarded read is not performed, esm-spec 5.5.5; the ghost cells then take the 0 of the guard's false branch, exactly the zero-ghost value the stencil needs). The reduce axis is spelled as the explicit range [1, NLAYERS], NOT the `from` index-set form (probed: the `from` form adds a spurious term in the per-cell reduce). This is the field form of the column_nonuniform_1d whole-column integral (rules/integral_lev_whole) with the two horizontal axes carried: the integrand is [lev, i, j] with the layer axis LEADING, so the [carrier, lev] carried rules of grids/column_nonuniform_1d (which carry a leading non-vertical axis) do not apply to it.",
+   "params": [
+    "f",
+    "dz"
+   ],
+   "priority": 10,
+   "match": {
+    "op": "integral",
+    "args": [
+     "f"
+    ],
+    "var": "lev",
+    "lower": "z_sfc",
+    "upper": "z_top"
+   },
+   "where": {
+    "f": {
+     "shape": [
+      "lev",
+      "i",
+      "j"
+     ]
+    }
+   },
+   "body": {
+    "op": "faq",
+    "output_idx": [
+     "i",
+     "j"
+    ],
+    "reduce": "+",
+    "args": [
+     "f",
+     "dz"
+    ],
+    "ranges": {
+     "i": [
+      1,
+      "NX"
+     ],
+     "j": [
+      1,
+      "NY"
+     ],
+     "l": [
+      1,
+      "NLAYERS"
+     ]
+    },
+    "expr": {
+     "op": "ifelse",
+     "args": [
+      {
+       "op": "and",
+       "args": [
+        {
+         "op": ">=",
+         "args": [
+          "i",
+          1
+         ]
+        },
+        {
+         "op": "<=",
+         "args": [
+          "i",
+          "NX"
+         ]
+        },
+        {
+         "op": ">=",
+         "args": [
+          "j",
+          1
+         ]
+        },
+        {
+         "op": "<=",
+         "args": [
+          "j",
+          "NY"
+         ]
+        }
+       ]
+      },
+      {
+       "op": "*",
+       "args": [
+        {
+         "op": "index",
+         "args": [
+          "f",
+          "l",
+          "i",
+          "j"
+         ]
+        },
+        {
+         "op": "index",
+         "args": [
+          "dz",
+          "l"
+         ]
+        }
+       ]
+      },
+      0.0
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "cism_vertex_gradient_x",
+    "description": "CISM plain vertex gradient of a cell-centered field in x (glissade_grid_operators.F90 glissade_gradient, F90:309-468, as called by glissade_slope_angle_staggered F90:1414-1552): lowers cism_vertex_gradient_x(f) to df_dx(i,j) = 0.5*((f(i+1,j+1) - f(i,j+1)) + (f(i+1,j) - f(i,j)))/dx - the average of the two east-west edge gradients bracketing vertex (i,j) (the NE-corner convention: cell (i,j) has its NE corner at vertex (i,j); the edge north of the vertex runs between cells (i,j+1) and (i+1,j+1), the edge south between (i,j) and (i+1,j)). The body is one application of the stencil cism_edge_mean_gradient (shared with cism_vertex_gradient_y) under the vertex predicate cism_vertex_owned. With every edge masked in (gradient_margin = 0, or gradient_margin = 1 over an all-ice patch, the slope_mask = 1 default of the DIVA call site, glissade_velo_higher.F90:2174-2193) the masked branch reduces to the plain average. Evaluated at EVERY vertex 1..NX-1 x 1..NY-1 (glissade_gradient's do j = 1, ny-1; do i = 1, nx-1: the stencil reads only the four cells f(i:i+1, j:j+1)); the padding row/column i = NX, j = NY of the cell-counted index sets takes 0. The CISM stage-2 DIVA model applies it to z_mean = 0.5*(usrf + lsrf) = usrf - thck/2 for the grounded patch cells. ESD PR candidate (no staggered vertex-gradient rule exists in EarthSciDiscretizations).",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:finite_volume", "grid:cism_vertex", "op:derivative", "axes:i,j", "order:2", "stencil_width:1", "bc:none", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_grid_operators.F90 glissade_gradient (F90:309-468)."
+      },
+      {
+        "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_velo_higher.F90, the DIVA call site of glissade_slope_angle_staggered (F90:2174-2193)."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/cism_vertex_owned.esm" },
+    { "ref": "../stencils/cism_edge_mean_gradient.esm" }
+  ],
+  "operators": {
+    "cism_vertex_gradient_x": {
+      "description": "The x member of the vertex-gradient pair: cism_edge_mean_gradient bound to the north edge (f(i+1,j+1), f(i,j+1)), the south edge (f(i+1,j), f(i,j)) and h = dx, at every vertex.",
+      "params": ["f"],
+      "priority": 10,
+      "match": {
+        "op": "cism_vertex_gradient_x",
+        "args": ["f"]
+      },
+      "where": {
+        "f": { "shape": ["i", "j"] }
+      },
+      "body": {
+        "op": "faq",
+        "output_idx": ["i", "j"],
+        "args": ["f"],
+        "ranges": {
+          "i": [1, "NX"],
+          "j": [1, "NY"]
+        },
+        "expr": {
+          "op": "ifelse",
+          "args": [
+            { "op": "apply_operator", "args": [], "name": "cism_vertex_owned", "bindings": { "iv": "i", "jv": "j" } },
+            {
+              "op": "apply_operator",
+              "args": [],
+              "name": "cism_edge_mean_gradient",
+              "bindings": {
+                "fa_p": { "op": "index", "args": ["f", { "op": "+", "args": ["i", 1] }, { "op": "+", "args": ["j", 1] }] },
+                "fa_m": { "op": "index", "args": ["f", "i", { "op": "+", "args": ["j", 1] }] },
+                "fb_p": { "op": "index", "args": ["f", { "op": "+", "args": ["i", 1] }, "j"] },
+                "fb_m": { "op": "index", "args": ["f", "i", "j"] },
+                "h": "dx"
+              }
+            },
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

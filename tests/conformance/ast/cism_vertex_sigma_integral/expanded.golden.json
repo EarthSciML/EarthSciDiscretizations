@@ -1,0 +1,355 @@
+{
+  "esm": "2.6.0",
+  "index_sets": {
+    "i": {
+      "kind": "interval",
+      "size": 4
+    },
+    "j": {
+      "kind": "interval",
+      "size": 4
+    },
+    "lev": {
+      "kind": "interval",
+      "size": 2
+    },
+    "lev_nodes": {
+      "kind": "interval",
+      "size": 3
+    }
+  },
+  "metadata": {
+    "description": "AST-expansion conformance fixture for grids/cism_vertex/rules/cism_vertex_sigma_integral.esm at NX = NY = 4, NLAYERS = 2: a minimal model importing the rule (which imports grids/cism_vertex/grid.esm) with the metaparameters bound at the import edge, declaring the [lev, i, j] layer field f, the free-name layer measure dz and the bound free names z_sfc / z_top the rule body binds by name, and one target equation integral(f, var: lev, lower: z_sfc, upper: z_top) with shape [i,j]. Forces the rewrite to the guarded per-column reduce faq. Pins the byte-identical post-lowering AST.",
+    "license": "MIT",
+    "name": "cism_vertex_sigma_integral_ast_fixture",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:cism_vertex",
+      "rule:cism_vertex_sigma_integral"
+    ]
+  },
+  "models": {
+    "CismVertexSigmaIntegralAst": {
+      "equations": [
+        {
+          "lhs": "G",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "dz": "dz",
+              "f": "f"
+            },
+            "name": "cism_vertex_sigma_integral",
+            "op": "apply_operator"
+          }
+        }
+      ],
+      "operators": {
+        "cism_vertex_sigma_integral": {
+          "__esm_fixed_units": {
+            "args": [
+              "f",
+              "lev"
+            ],
+            "op": "*"
+          },
+          "body": {
+            "args": [
+              "f",
+              "dz"
+            ],
+            "expr": {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "i",
+                        1
+                      ],
+                      "op": ">="
+                    },
+                    {
+                      "args": [
+                        "i",
+                        4
+                      ],
+                      "op": "<="
+                    },
+                    {
+                      "args": [
+                        "j",
+                        1
+                      ],
+                      "op": ">="
+                    },
+                    {
+                      "args": [
+                        "j",
+                        4
+                      ],
+                      "op": "<="
+                    }
+                  ],
+                  "op": "and"
+                },
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "f",
+                        "l",
+                        "i",
+                        "j"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        "dz",
+                        "l"
+                      ],
+                      "op": "index"
+                    }
+                  ],
+                  "op": "*"
+                },
+                0
+              ],
+              "op": "ifelse"
+            },
+            "op": "faq",
+            "output_idx": [
+              "i",
+              "j"
+            ],
+            "ranges": {
+              "i": [
+                1,
+                4
+              ],
+              "j": [
+                1,
+                4
+              ],
+              "l": [
+                1,
+                2
+              ]
+            },
+            "reduce": "+"
+          },
+          "defines": "integral",
+          "description": "Whole-column sigma integral of a [lev,i,j] field at the cell centers: lowers integral(f, var: lev, lower: z_sfc, upper: z_top) with f a layer field of the 2-D vertex grid to the per-cell composite midpoint sum sum_l f[l,i,j]*dz[l] over the consumer's free-name layer measure dz (the dimensionless sigma layer widths dsigma[l] = sigma[l+1] - sigma[l] of grids/cism_vertex/grid.esm column_cell_thickness). This is the exact stencil of the Fortran vertical average of the effective viscosity at each quadrature point, efvs_qp_vertavg = sum_k efvs_qp(k,p)*(sigma(k+1) - sigma(k)) (glissade_velo_higher.F90:5366-5369, applied per cell to the quad-point-mean layer viscosities by the stage-2 DIVA model); the physical column integral carries the thickness factor in the model (etaH = thck*integral(efvs, ...)), not in the measure, matching the omega integrals of the DIVA model (glissade_velo_higher.F90:5655-5661). The ESD column_nonuniform_1d integral rules cannot lower this node (their where clause requires a [lev]-shaped integrand; the ESD integral rules and the free-name bounds contract are otherwise identical - z_sfc/z_top and the dz measure), so the field form lives here. Implementation notes (probed): the per-cell reduce faq materializes its output over the halo and reads the const-array integrand at the ghost cells, so the body carries the explicit 1-based ranges on ALL axes (i, j and the reduce axis l, the ESD NLEV-style binding convention) and the in-range guard on i/j (a guarded read is not performed, esm-spec 5.5.5; the ghost cells then take the 0 of the guard's false branch, exactly the zero-ghost value the stencil needs). The reduce axis is spelled as the explicit range [1, NLAYERS], NOT the `from` index-set form (probed: the `from` form adds a spurious term in the per-cell reduce). This is the field form of the column_nonuniform_1d whole-column integral (rules/integral_lev_whole) with the two horizontal axes carried: the integrand is [lev, i, j] with the layer axis LEADING, so the [carrier, lev] carried rules of grids/column_nonuniform_1d (which carry a leading non-vertical axis) do not apply to it.",
+          "params": [
+            "f",
+            "dz"
+          ],
+          "reference_only": true
+        },
+        "col_center": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "xe": "ze"
+            },
+            "name": "nonuniform_cell_center",
+            "op": "apply_operator"
+          },
+          "defines": "column_cell_center",
+          "description": "Layer mid-points from the interface array: zc[gi] = (ze[gi] + ze[gi+1]) / 2 over the lev (cell) axis, gathering the NLEV+1-node interface array ze (shape [lev_nodes]). The cartesian_nonuniform_1d `nonuniform_cell_center` template applied on the renamed lev axis -- one definition in the library. A consuming model applies this to its `ze` to define its `zc` observed. Aggregation index `gi` (not `k`) so the derived observed never captures a consuming rule's own aggregate index when inlined.",
+          "params": [
+            "ze"
+          ]
+        },
+        "col_thickness": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "xe": "ze"
+            },
+            "name": "nonuniform_cell_width",
+            "op": "apply_operator"
+          },
+          "defines": "column_cell_thickness",
+          "description": "Layer thicknesses from the interface array: dz[gi] = ze[gi+1] - ze[gi] over the lev (cell) axis (positive when ze increases with the lev index, the required orientation). The cartesian_nonuniform_1d `nonuniform_cell_width` template applied on the renamed lev axis. A consuming model applies this to its `ze` to define its `dz` observed, the finite-volume control measure read by every rule on this grid.",
+          "params": [
+            "ze"
+          ]
+        },
+        "column_cell_center": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "ze": "ze"
+            },
+            "name": "col_center",
+            "op": "apply_operator"
+          },
+          "defines": "column_cell_center",
+          "description": "Sigma layer midpoints from the sigma interface array: sig_mid[l] = (ze[l] + ze[l+1]) / 2 over the lev axis, gathering the NLAYERS+1-node interface array ze (shape [lev_nodes]) - the CISM depth = 0.5d0*(sigma(k)+sigma(k+1)) of glissade_velo_higher.F90:5634, the (s - z)/H factor of the Goldberg (2011) DIVA single integral evaluated at the layer center. One application of the column_nonuniform_1d template of the same name (imported above under the rename col_center), so the layer midpoints have exactly one definition in the library.",
+          "params": [
+            "ze"
+          ]
+        },
+        "column_cell_thickness": {
+          "body": {
+            "args": [],
+            "bindings": {
+              "ze": "ze"
+            },
+            "name": "col_thickness",
+            "op": "apply_operator"
+          },
+          "defines": "column_cell_thickness",
+          "description": "Sigma layer widths from the sigma interface array: dsigma[l] = ze[l+1] - ze[l] over the lev axis (the dimensionless layer measure of the imported integral rules, summing to 1) - the Fortran dsigma = sigma(k+1) - sigma(k) of glissade_velo_higher.F90:5636, 5658. One application of the column_nonuniform_1d template of the same name (imported above under the rename col_thickness).",
+          "params": [
+            "ze"
+          ]
+        },
+        "nonuniform_cell_center": {
+          "body": {
+            "args": [
+              "xe"
+            ],
+            "expr": {
+              "args": [
+                0.5,
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "xe",
+                        "gi"
+                      ],
+                      "op": "index"
+                    },
+                    {
+                      "args": [
+                        "xe",
+                        {
+                          "args": [
+                            "gi",
+                            1
+                          ],
+                          "op": "+"
+                        }
+                      ],
+                      "op": "index"
+                    }
+                  ],
+                  "op": "+"
+                }
+              ],
+              "op": "*"
+            },
+            "op": "faq",
+            "output_idx": [
+              "gi"
+            ],
+            "ranges": {
+              "gi": {
+                "from": "lev"
+              }
+            }
+          },
+          "defines": "nonuniform_cell_center",
+          "description": "Cell centers from the node array: xc[gi] = (xe[gi] + xe[gi+1]) / 2 over the x (cell) axis, gathering the N+1-node edge array xe (shape [x_nodes]). A consuming model applies this to its `xe` to define its `xc` observed. The aggregation index is named `gi`, NOT `i`, so the derived observed does not capture a consuming finite-volume rule's own aggregate index `i` when it is inlined into the rule body (the rule reads xc by variable index xc[i-1], xc[i], xc[i+1]).",
+          "params": [
+            "xe"
+          ]
+        },
+        "nonuniform_cell_width": {
+          "body": {
+            "args": [
+              "xe"
+            ],
+            "expr": {
+              "args": [
+                {
+                  "args": [
+                    "xe",
+                    {
+                      "args": [
+                        "gi",
+                        1
+                      ],
+                      "op": "+"
+                    }
+                  ],
+                  "op": "index"
+                },
+                {
+                  "args": [
+                    "xe",
+                    "gi"
+                  ],
+                  "op": "index"
+                }
+              ],
+              "op": "-"
+            },
+            "op": "faq",
+            "output_idx": [
+              "gi"
+            ],
+            "ranges": {
+              "gi": {
+                "from": "lev"
+              }
+            }
+          },
+          "defines": "nonuniform_cell_width",
+          "description": "Finite-volume control widths from the node array: dxw[gi] = xe[gi+1] - xe[gi] over the x (cell) axis. A consuming model applies this to its `xe` to define its `dxw` observed. Aggregation index `gi` (distinct from a rule's `i`) for the same hygiene reason as nonuniform_cell_center.",
+          "params": [
+            "xe"
+          ]
+        }
+      },
+      "variables": {
+        "G": {
+          "description": "The rewrite target, the whole-column sigma integral.",
+          "shape": [
+            "i",
+            "j"
+          ],
+          "type": "unknown",
+          "units": "Pa*s"
+        },
+        "dz": {
+          "default": 0.5,
+          "description": "Dimensionless sigma layer measure dsigma.",
+          "shape": [
+            "lev"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "f": {
+          "default": 0,
+          "description": "Layer field (the effective viscosity efvs).",
+          "shape": [
+            "lev",
+            "i",
+            "j"
+          ],
+          "type": "parameter",
+          "units": "Pa*s"
+        },
+        "z_sfc": {
+          "default": 0,
+          "description": "Surface bound free name.",
+          "type": "parameter",
+          "units": "1"
+        },
+        "z_top": {
+          "default": 1,
+          "description": "Top bound free name.",
+          "type": "parameter",
+          "units": "1"
+        }
+      }
+    }
+  }
+}

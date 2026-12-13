@@ -1,0 +1,64 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "cism_vertex_gradient_y",
+    "description": "CISM plain vertex gradient of a cell-centered field in y (glissade_grid_operators.F90 glissade_gradient, F90:309-468, as called by glissade_slope_angle_staggered): lowers cism_vertex_gradient_y(f) to df_dy(i,j) = 0.5*((f(i+1,j+1) - f(i+1,j)) + (f(i,j+1) - f(i,j)))/dy - the average of the two north-south edge gradients bracketing vertex (i,j) (the edge east of the vertex runs between cells (i+1,j) and (i+1,j+1), the edge west between (i,j) and (i,j+1)). The body is one application of the stencil cism_edge_mean_gradient (shared with cism_vertex_gradient_x) under the vertex predicate cism_vertex_owned: evaluated at every vertex 1..NX-1 x 1..NY-1, 0 on the padding row/column. See cism_vertex_gradient_x for the call-site context and the ESD PR candidate note.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:finite_volume", "grid:cism_vertex", "op:derivative", "axes:i,j", "order:2", "stencil_width:1", "bc:none", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_grid_operators.F90 glissade_gradient (F90:309-468)."
+      },
+      {
+        "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_velo_higher.F90, the DIVA call site of glissade_slope_angle_staggered (F90:2174-2193)."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/cism_vertex_owned.esm" },
+    { "ref": "../stencils/cism_edge_mean_gradient.esm" }
+  ],
+  "operators": {
+    "cism_vertex_gradient_y": {
+      "description": "The y member of the vertex-gradient pair: cism_edge_mean_gradient bound to the east edge (f(i+1,j+1), f(i+1,j)), the west edge (f(i,j+1), f(i,j)) and h = dy, at every vertex.",
+      "params": ["f"],
+      "priority": 10,
+      "match": {
+        "op": "cism_vertex_gradient_y",
+        "args": ["f"]
+      },
+      "where": {
+        "f": { "shape": ["i", "j"] }
+      },
+      "body": {
+        "op": "faq",
+        "output_idx": ["i", "j"],
+        "args": ["f"],
+        "ranges": {
+          "i": [1, "NX"],
+          "j": [1, "NY"]
+        },
+        "expr": {
+          "op": "ifelse",
+          "args": [
+            { "op": "apply_operator", "args": [], "name": "cism_vertex_owned", "bindings": { "iv": "i", "jv": "j" } },
+            {
+              "op": "apply_operator",
+              "args": [],
+              "name": "cism_edge_mean_gradient",
+              "bindings": {
+                "fa_p": { "op": "index", "args": ["f", { "op": "+", "args": ["i", 1] }, { "op": "+", "args": ["j", 1] }] },
+                "fa_m": { "op": "index", "args": ["f", { "op": "+", "args": ["i", 1] }, "j"] },
+                "fb_p": { "op": "index", "args": ["f", "i", { "op": "+", "args": ["j", 1] }] },
+                "fb_m": { "op": "index", "args": ["f", "i", "j"] },
+                "h": "dy"
+              }
+            },
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

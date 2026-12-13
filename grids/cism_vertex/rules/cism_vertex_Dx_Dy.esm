@@ -1,0 +1,79 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "cism_vertex_Dx_Dy",
+    "description": "Staggered x-of-y mixed second derivative with a cell-centered variable coefficient at the vertices: lowers D(k*D(psi,y),x) to the face-flux difference (k_E*D(psi,y)_E - k_W*D(psi,y)_W)/dx with the east/west face coefficients of cism_vertex_Dx_Dx and the 4-point face-centered inner stencils D(psi,y)_E = (psi(i,j+1) + psi(i+1,j+1) - psi(i,j-1) - psi(i+1,j-1))/(4*dy) and D(psi,y)_W = (psi(i-1,j+1) + psi(i,j+1) - psi(i-1,j-1) - psi(i,j-1))/(4*dy). The body is one application of the stencil cism_face_cross_flux_diff (shared with cism_vertex_Dy_Dx; it applies cism_face_mean and cism_face_cross_deriv per face) under the interior-vertex predicate cism_vertex_interior. The DIVA x-momentum term D(2*etaH*D(v,y),x) applies it with psi = v and k = 2*etaH. For constant k the two face fluxes telescope to the standard centered stencil (psi(i+1,j+1) - psi(i+1,j-1) - psi(i-1,j+1) + psi(i-1,j-1))/(4*dx*dy). Interior vertices only (2..NX-2 x 2..NY-2; 0 elsewhere). ESD PR candidate (see cism_vertex_Dx_Dx).",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:finite_volume", "grid:cism_vertex", "op:derivative", "axes:i,j", "order:2", "stencil_width:1", "bc:none", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "CISM (Community Ice Sheet Model) cism_main_3.00.002, libglissade/glissade_velo_higher.F90 compute_element_matrix (F90:8171-8181) and the assembly loop (F90:5336-5407)."
+      },
+      {
+        "citation": "Goldberg, D. N. (2011). A variationally derived, depth-integrated approximation for a full-Stokes ice sheet model. Journal of Glaciology, 57(204), 717-728. Eq. 37 (the depth-integrated momentum balance) and eq. 40-41 (the effective basal friction)."
+      },
+      {
+        "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids and conservative flux forms)."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/cism_vertex_interior.esm" },
+    { "ref": "../stencils/cism_face_cross_flux_diff.esm" }
+  ],
+  "operators": {
+    "cism_vertex_Dx_Dy": {
+      "description": "The x-of-y member of the four-term family of this grid: cism_face_cross_flux_diff bound to the east face (cells (i+1,j), (i+1,j+1); vertex columns i, i+1 at rows j+1 / j-1), the west face (cells (i,j), (i,j+1); vertex columns i-1, i at rows j+1 / j-1), ht = dy and hs = dx, at the interior vertices.",
+      "params": ["psi", "k"],
+      "priority": 10,
+      "match": {
+        "op": "partial",
+        "args": [
+          { "op": "*", "args": ["k", { "op": "partial", "args": ["psi"], "wrt": "y" }] }
+        ],
+        "wrt": "x"
+      },
+      "where": {
+        "psi": { "shape": ["i", "j"] }
+      },
+      "body": {
+        "op": "faq",
+        "output_idx": ["i", "j"],
+        "args": ["psi", "k"],
+        "ranges": {
+          "i": [1, "NX"],
+          "j": [1, "NY"]
+        },
+        "expr": {
+          "op": "ifelse",
+          "args": [
+            { "op": "apply_operator", "args": [], "name": "cism_vertex_interior", "bindings": { "iv": "i", "jv": "j" } },
+            {
+              "op": "apply_operator",
+              "args": [],
+              "name": "cism_face_cross_flux_diff",
+              "bindings": {
+                "kpa": { "op": "index", "args": ["k", { "op": "+", "args": ["i", 1] }, "j"] },
+                "kpb": { "op": "index", "args": ["k", { "op": "+", "args": ["i", 1] }, { "op": "+", "args": ["j", 1] }] },
+                "kma": { "op": "index", "args": ["k", "i", "j"] },
+                "kmb": { "op": "index", "args": ["k", "i", { "op": "+", "args": ["j", 1] }] },
+                "pa1": { "op": "index", "args": ["psi", "i", { "op": "+", "args": ["j", 1] }] },
+                "pa2": { "op": "index", "args": ["psi", { "op": "+", "args": ["i", 1] }, { "op": "+", "args": ["j", 1] }] },
+                "pb1": { "op": "index", "args": ["psi", "i", { "op": "-", "args": ["j", 1] }] },
+                "pb2": { "op": "index", "args": ["psi", { "op": "+", "args": ["i", 1] }, { "op": "-", "args": ["j", 1] }] },
+                "qa1": { "op": "index", "args": ["psi", { "op": "-", "args": ["i", 1] }, { "op": "+", "args": ["j", 1] }] },
+                "qa2": { "op": "index", "args": ["psi", "i", { "op": "+", "args": ["j", 1] }] },
+                "qb1": { "op": "index", "args": ["psi", { "op": "-", "args": ["i", 1] }, { "op": "-", "args": ["j", 1] }] },
+                "qb2": { "op": "index", "args": ["psi", "i", { "op": "-", "args": ["j", 1] }] },
+                "ht": "dy",
+                "hs": "dx"
+              }
+            },
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}
