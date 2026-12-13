@@ -1,5 +1,5 @@
 ---
-esm: "2.4.0"
+esm: "2.6.0"
 license: "MIT"
 name: "heat_column_varcoeff_forced_tracer"
 references:

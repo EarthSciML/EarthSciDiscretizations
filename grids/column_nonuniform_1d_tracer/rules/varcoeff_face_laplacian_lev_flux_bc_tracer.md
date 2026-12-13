@@ -1,5 +1,5 @@
 ---
-esm: "2.4.0"
+esm: "2.6.0"
 license: "MIT"
 name: "varcoeff_face_laplacian_lev_flux_bc_tracer"
 references:
