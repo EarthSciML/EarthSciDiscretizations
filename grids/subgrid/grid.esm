@@ -1,0 +1,78 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "subgrid",
+  "description": "Generic child->parent subgrid hierarchy for land-surface aggregation: an interval of N_CHILD children partitioned among N_PARENT parents, exactly the CLM nesting (patches pft in columns col in gridcells grc -- p2c, c2g -- and landunits lun in gridcells -- l2g -- of the subgridAveMod family, plus the c2l/p2l/p2g intermediate levels). The hierarchy's INDEX STRUCTURE is this file: the index sets `child` and `parent` with their counts as load-time metaparameters. The hierarchy's DATA -- the membership map (the parent of each child, e.g. CLM's col%gridcell) and the child weights (the area fractions CLM's subgrid averaging sums against, e.g. col%wtgcell, patch%wtcol, lun%wtgcell) -- is NOT baked in: per the repo's extent convention those are consumer-supplied free names (the same contract by which x0/dx are free on cartesian grids and areaCell/dvEdge on MPAS), resolved in the consuming component's scope at evaluation. The rules of grids/subgrid/rules/ spell the contract: the membership map is the free name `parent_of_child` (shaped [child], parent index per child), the ground integral bound names `child_lo`/`child_hi` (measure-free, esm-spec 4.2), and any child weight is an ordinary [child]-shaped free name (rebind each at the import edge, esm-spec 9.7.7). One library therefore serves every level of the CLM nesting: import the rule under rename {child: col, parent: grc} for c2g, {child: pft, parent: col} for p2c, {child: lun, parent: grc} for l2g (esm-spec 9.7.7 -- the rename walks the match's `var`, the `where` shape constraint and the body's `from` ranges together), with the consumer's own names rebound onto the membership map and bounds.",
+  "license": "MIT",
+  "tags": [
+   "esd:grid",
+   "family:subgrid",
+   "ndim:1",
+   "hierarchy:child-parent",
+   "axis:child",
+   "axis:parent"
+  ],
+  "references": [
+   {
+    "citation": "CESM CTSM components/clm/src/main/subgridAveMod.F90: the subgrid averaging family p2c_1d :180-241, c2g_1d :761-818, l2g_1d :900-965 with the child weights patch%wtcol / col%wtgcell / lun%wtgcell as the measure of every accumulator."
+   }
+  ]
+ },
+ "metaparameters": {
+  "N_CHILD": {
+   "type": "integer",
+   "default": 57,
+   "description": "Number of children of the hierarchy (the columns of the 7 pinned gridcells of the stage-2 clm_runoff.esm c2g exemplar, 57 total)."
+  },
+  "N_PARENT": {
+   "type": "integer",
+   "default": 7,
+   "description": "Number of parents (the 7 pinned gridcells 1981/1620/1757/3670/1593/4945/9 of the stage-2 clm_runoff.esm c2g exemplar)."
+  }
+ },
+ "index_sets": {
+  "child": {
+   "kind": "interval",
+   "size": "N_CHILD"
+  },
+  "parent": {
+   "kind": "interval",
+   "size": "N_PARENT"
+  }
+ },
+ "operators": {
+  "subgrid_n_children": {
+   "params": [],
+   "description": "Per-parent child count N(g) = sum_c [parent_of_child[c] = g], shape [parent]: the pure-hierarchy quantity (how many children each parent aggregates), useful on its own for checking a membership map against the CLM decomposition (e.g. the column counts per gridcell of a CLM land surface) and as the 'unity'-normalized sibling of the subgrid_parent_integral rule's weighted sums. parent_of_child is a free name resolved in the consuming component's scope (the same contract as the rule files of grids/subgrid/rules/).",
+   "body": {
+    "op": "faq",
+    "output_idx": [
+     "i"
+    ],
+    "args": [],
+    "ranges": {
+     "i": {
+      "from": "parent"
+     },
+     "j": {
+      "from": "child"
+     }
+    },
+    "filter": {
+     "op": "==",
+     "args": [
+      {
+       "op": "index",
+       "args": [
+        "parent_of_child",
+        "j"
+       ]
+      },
+      "i"
+     ]
+    },
+    "expr": 1
+   }
+  }
+ }
+}

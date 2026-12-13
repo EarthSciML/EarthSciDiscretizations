@@ -1,0 +1,1218 @@
+{
+  "esm": "2.6.0",
+  "index_sets": {
+    "col": {
+      "kind": "interval",
+      "size": 7
+    },
+    "grc": {
+      "kind": "interval",
+      "size": 3
+    },
+    "lun": {
+      "kind": "interval",
+      "size": 7
+    },
+    "pft": {
+      "kind": "interval",
+      "size": 11
+    }
+  },
+  "metadata": {
+    "description": "Numeric + lowering driver for the child->parent subgrid aggregation family of grids/subgrid: one rule (subgrid_parent_integral) lowers integral(f, var: child, lower: child_lo, upper: child_hi) to the membership-filtered per-parent faq sum; each integral is bound to its own named [parent] unknown (S = integral(f), W = integral(w)), and the CLM 'area' mean is the quotient of those names, M = S / W, so every integral is written exactly once per model. Three models instantiate the SAME library files at the three levels of the CLM subgrid nesting via import-edge rename + rebind (esm-spec 9.7.7) -- C2g (rename {child: col, parent: grc}, the column->gridcell aggregation of clm_runoff.esm), P2c ({child: pft, parent: col}, patch->column), L2g ({child: lun, parent: grc}, landunit->gridcell) -- with the consumer's own membership array (col_grc / pft_col / lun_grc, the free name the rule's body filters on) and ground bound names (col_lo/col_hi / pft_lo/pft_hi / lun_lo/lun_hi, measure-free, esm-spec 4.2) rebound at the edge. The exemplar is hand-derivable (3 parents, 7 children, membership [1,1,2,2,2,3,3]): the per-parent sums of f = [1..7] are [3,12,13], the CLM weight vectors sum exactly to 1 per parent (0.5+0.5 and 0.25+0.25+0.5 in binary-exact fractions), so W = [1,1,1] and the area mean equals the plain sum; a second weight vector wt2 summing to [1, 3/4, 1] exercises the mean's division nontrivially (M2 = [3, 16, 13]); the p2c exemplar mirrors that at the single-patch columns (weight 0.5, so M = S/W = [3,12,13,16,18,20,22]); and the grid's own subgrid_n_children operator pins the per-parent counts [2,3,2]. Every expected value is exact in IEEE double arithmetic (binary-exact fractions, sums of small integers), asserted at rel 1e-12. The AST fixture of tests/conformance/ast/subgrid_parent_integral/ points at THIS file, so the exact document whose inline tests run is the one whose post-lowering bytes are pinned.",
+    "license": "MIT",
+    "name": "subgrid_parent_integral",
+    "references": [
+      {
+        "citation": "CESM CTSM components/clm/src/main/subgridAveMod.F90: c2g_1d :761-818, p2c_1d :180-241, l2g_1d :900-965; set_c2l_scale :104-165 (scale types 'unity' :122-124 and 'urbanf' :126-160)."
+      },
+      {
+        "citation": "EqESM stage 2: stage2/clm_runoff.esm of github.com/earthsciml/EqESM -- the c2g model here reproduces the column->gridcell area-weighted mean of the land->river runoff exports at the 7-gridcell/57-column exemplar size of that component."
+      }
+    ],
+    "tags": [
+      "esd:problem",
+      "grid:subgrid",
+      "equation:integral",
+      "aggregation",
+      "c2g",
+      "p2c",
+      "l2g"
+    ]
+  },
+  "metaparameters": {
+    "N_COL": {
+      "default": 7,
+      "description": "Number of columns: the children of the c2g and l2g aggregations and the PARENTS of the p2c aggregation (the columns are both the children of gridcells and the parents of patches in the CLM nesting), [-]",
+      "type": "integer"
+    },
+    "N_GRC": {
+      "default": 3,
+      "description": "Number of gridcells: the parents of the c2g and l2g aggregations, [-]",
+      "type": "integer"
+    },
+    "N_LUN": {
+      "default": 7,
+      "description": "Number of landunits: the children of the l2g aggregation, [-]",
+      "type": "integer"
+    },
+    "N_PFT": {
+      "default": 11,
+      "description": "Number of patches: the children of the p2c aggregation, [-]",
+      "type": "integer"
+    }
+  },
+  "models": {
+    "C2g": {
+      "equations": [
+        {
+          "lhs": "S_grc",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "f_col"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "W_grc",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "wtgcell_col"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "W2_grc",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "wt2_col"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "M_grc",
+          "rhs": {
+            "args": [
+              "S_grc",
+              "W_grc"
+            ],
+            "op": "/"
+          }
+        },
+        {
+          "lhs": "M2_grc",
+          "rhs": {
+            "args": [
+              "S_grc",
+              "W2_grc"
+            ],
+            "op": "/"
+          }
+        },
+        {
+          "lhs": "N_grc",
+          "rhs": {
+            "args": [],
+            "bindings": {},
+            "name": "subgrid_n_children",
+            "op": "apply_operator"
+          }
+        }
+      ],
+      "operators": {
+        "subgrid_n_children": {
+          "body": {
+            "args": [],
+            "expr": 1,
+            "filter": {
+              "args": [
+                {
+                  "args": [
+                    "col_grc",
+                    "j"
+                  ],
+                  "op": "index"
+                },
+                "i"
+              ],
+              "op": "=="
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "grc"
+              },
+              "j": {
+                "from": "col"
+              }
+            }
+          },
+          "defines": "subgrid_n_children",
+          "description": "Per-parent child count N(g) = sum_c [parent_of_child[c] = g], shape [parent]: the pure-hierarchy quantity (how many children each parent aggregates), useful on its own for checking a membership map against the CLM decomposition (e.g. the column counts per gridcell of a CLM land surface) and as the 'unity'-normalized sibling of the subgrid_parent_integral rule's weighted sums. parent_of_child is a free name resolved in the consuming component's scope (the same contract as the rule files of grids/subgrid/rules/).",
+          "params": []
+        },
+        "subgrid_parent_integral": {
+          "__esm_fixed_units": {
+            "args": [
+              "f",
+              "col"
+            ],
+            "op": "*"
+          },
+          "body": {
+            "args": [
+              "f",
+              "col_grc"
+            ],
+            "expr": {
+              "args": [
+                "f",
+                "j"
+              ],
+              "op": "index"
+            },
+            "filter": {
+              "args": [
+                {
+                  "args": [
+                    "col_grc",
+                    "j"
+                  ],
+                  "op": "index"
+                },
+                "i"
+              ],
+              "op": "=="
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "grc"
+              },
+              "j": {
+                "from": "col"
+              }
+            }
+          },
+          "defines": "integral",
+          "params": [
+            "f"
+          ],
+          "reference_only": true
+        }
+      },
+      "tests": [
+        {
+          "assertions": [
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "S_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 12,
+              "time": 0,
+              "variable": "S_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "S_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W2_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 0.75,
+              "time": 0,
+              "variable": "W2_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W2_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "M_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 12,
+              "time": 0,
+              "variable": "M_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "M_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "M2_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 16,
+              "time": 0,
+              "variable": "M2_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "M2_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 2,
+              "time": 0,
+              "variable": "N_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "N_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 2,
+              "time": 0,
+              "variable": "N_grc"
+            }
+          ],
+          "description": "Instant (0-0 span) gate for the column->gridcell aggregation at the CLM nesting exemplar: the unity integral S = [3,12,13] (per-gridcell sums of f = 1..7 over the membership [1,1,2,2,2,3,3]); the weight integrals W = [1,1,1] (wtgcell sums to 1 per gridcell) and W2 = [1, 3/4, 1]; the area means M = S/W = [3,12,13] (the CLM normalization identity M == S with a sum-to-1 measure) and M2 = S/W2 = [3, 16, 13] (the division exercised against a non-normalized measure); and the grid's own per-parent count N = [2,3,2]. Every expected value is exact in IEEE double arithmetic; rel 1e-12.",
+          "id": "c2g_numeric",
+          "time_span": {
+            "end": 0,
+            "start": 0
+          },
+          "tolerance": {
+            "rel": 1.0e-12
+          }
+        }
+      ],
+      "variables": {
+        "M2_grc": {
+          "description": "The c2g area-weighted mean of f_col against wt2_col, [mm/s]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "M_grc": {
+          "description": "The c2g area-weighted mean of f_col against wtgcell_col: the quotient S_grc / W_grc of the two named integrals, [mm/s]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "N_grc": {
+          "description": "Per-gridcell column counts from the grid's own subgrid_n_children operator (the membership map col_grc alone, no integrand), [1]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "1"
+        },
+        "S_grc": {
+          "description": "The c2g UNITY integral: per-gridcell sum of f_col over the columns of the gridcell, the lowered form of integral(f_col, var: col, lower: col_lo, upper: col_hi), [mm/s]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "W2_grc": {
+          "description": "The c2g integral of the wt2_col measure, [1]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "1"
+        },
+        "W_grc": {
+          "description": "The c2g weight integral: per-gridcell sum of the wtgcell_col measure, [1]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "1"
+        },
+        "col_grc": {
+          "default": [
+            1,
+            1,
+            2,
+            2,
+            2,
+            3,
+            3
+          ],
+          "description": "Gridcell of each column (col%gridcell): the c2g membership map the rule's faq filter reads, rebound onto the rule's free name parent_of_child at the import edge, [-]",
+          "shape": [
+            "col"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "col_hi": {
+          "default": 0,
+          "description": "Ground upper bound of the c2g integral -- 'the last column of the gridcell', matched by the rule and rebound onto child_hi, [-]",
+          "type": "parameter",
+          "units": "1"
+        },
+        "col_lo": {
+          "default": 0,
+          "description": "Ground lower bound of the c2g integral -- 'the first column of the gridcell', matched by the rule and rebound onto the rule's free bound name child_lo (esm-spec 4.2 leaves the bounds measure-free), [-]",
+          "type": "parameter",
+          "units": "1"
+        },
+        "f_col": {
+          "default": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "description": "Integrand of the c2g integrals (the CLM column flux of clm_runoff.esm, here the counting sequence 1..7 so every expected value is an exact small-integer sum), [mm/s]",
+          "shape": [
+            "col"
+          ],
+          "type": "parameter",
+          "units": "mm/s"
+        },
+        "wt2_col": {
+          "default": [
+            0.5,
+            0.5,
+            0.25,
+            0.25,
+            0.25,
+            0.5,
+            0.5
+          ],
+          "description": "A second weight vector summing to [1, 3/4, 1] over the gridcells: exercises the area-mean's DIVISION nontrivially (the CLM identity M == S would not test it), [-]",
+          "shape": [
+            "col"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "wtgcell_col": {
+          "default": [
+            0.5,
+            0.5,
+            0.25,
+            0.25,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "description": "Column weights (col%wtgcell), the CLM measure: sums exactly to 1 over the columns of each gridcell (0.5+0.5 and 0.25+0.25+0.5, binary-exact), so the c2g area mean of any integrand equals its plain per-gridcell sum -- the CLM normalization identity, asserted both ways below, [-]",
+          "shape": [
+            "col"
+          ],
+          "type": "parameter",
+          "units": "1"
+        }
+      }
+    },
+    "L2g": {
+      "equations": [
+        {
+          "lhs": "S_grc",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "f_lun"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "W_grc",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "wtlun_grc"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "M_grc",
+          "rhs": {
+            "args": [
+              "S_grc",
+              "W_grc"
+            ],
+            "op": "/"
+          }
+        }
+      ],
+      "operators": {
+        "subgrid_n_children": {
+          "body": {
+            "args": [],
+            "expr": 1,
+            "filter": {
+              "args": [
+                {
+                  "args": [
+                    "lun_grc",
+                    "j"
+                  ],
+                  "op": "index"
+                },
+                "i"
+              ],
+              "op": "=="
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "grc"
+              },
+              "j": {
+                "from": "lun"
+              }
+            }
+          },
+          "defines": "subgrid_n_children",
+          "description": "Per-parent child count N(g) = sum_c [parent_of_child[c] = g], shape [parent]: the pure-hierarchy quantity (how many children each parent aggregates), useful on its own for checking a membership map against the CLM decomposition (e.g. the column counts per gridcell of a CLM land surface) and as the 'unity'-normalized sibling of the subgrid_parent_integral rule's weighted sums. parent_of_child is a free name resolved in the consuming component's scope (the same contract as the rule files of grids/subgrid/rules/).",
+          "params": []
+        },
+        "subgrid_parent_integral": {
+          "__esm_fixed_units": {
+            "args": [
+              "f",
+              "lun"
+            ],
+            "op": "*"
+          },
+          "body": {
+            "args": [
+              "f",
+              "lun_grc"
+            ],
+            "expr": {
+              "args": [
+                "f",
+                "j"
+              ],
+              "op": "index"
+            },
+            "filter": {
+              "args": [
+                {
+                  "args": [
+                    "lun_grc",
+                    "j"
+                  ],
+                  "op": "index"
+                },
+                "i"
+              ],
+              "op": "=="
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "grc"
+              },
+              "j": {
+                "from": "lun"
+              }
+            }
+          },
+          "defines": "integral",
+          "params": [
+            "f"
+          ],
+          "reference_only": true
+        }
+      },
+      "tests": [
+        {
+          "assertions": [
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "S_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 12,
+              "time": 0,
+              "variable": "S_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "S_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_grc"
+            },
+            {
+              "coords": {
+                "grc": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "M_grc"
+            },
+            {
+              "coords": {
+                "grc": 2
+              },
+              "expected": 12,
+              "time": 0,
+              "variable": "M_grc"
+            },
+            {
+              "coords": {
+                "grc": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "M_grc"
+            }
+          ],
+          "description": "Instant (0-0 span) gate for the landunit->gridcell aggregation, the SAME rule files under the l2g rename/rebind: S = [3,12,13] (per-gridcell sums of f = 1..7 over the membership [1,1,2,2,2,3,3]), W = [1,1,1], and the area mean M = S. Exact in IEEE double arithmetic; rel 1e-12.",
+          "id": "l2g_numeric",
+          "time_span": {
+            "end": 0,
+            "start": 0
+          },
+          "tolerance": {
+            "rel": 1.0e-12
+          }
+        }
+      ],
+      "variables": {
+        "M_grc": {
+          "description": "The l2g area-weighted mean of f_lun against wtlun_grc, [mm/s]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "S_grc": {
+          "description": "The l2g unity integral: per-gridcell sums of f_lun over the landunits of the gridcell, [mm/s]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "W_grc": {
+          "description": "The l2g weight integral: per-gridcell sums of the wtlun_grc measure, [1]",
+          "shape": [
+            "grc"
+          ],
+          "type": "unknown",
+          "units": "1"
+        },
+        "f_lun": {
+          "default": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "description": "Integrand of the l2g integrals, the counting sequence 1..7, [mm/s]",
+          "shape": [
+            "lun"
+          ],
+          "type": "parameter",
+          "units": "mm/s"
+        },
+        "lun_grc": {
+          "default": [
+            1,
+            1,
+            2,
+            2,
+            2,
+            3,
+            3
+          ],
+          "description": "Gridcell of each landunit (lun%gridcell): the l2g membership map, rebound onto parent_of_child at the import edge, [-]",
+          "shape": [
+            "lun"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "lun_hi": {
+          "default": 0,
+          "description": "Ground upper bound of the l2g integral, rebound onto child_hi, [-]",
+          "type": "parameter",
+          "units": "1"
+        },
+        "lun_lo": {
+          "default": 0,
+          "description": "Ground lower bound of the l2g integral, rebound onto child_lo, [-]",
+          "type": "parameter",
+          "units": "1"
+        },
+        "wtlun_grc": {
+          "default": [
+            0.5,
+            0.5,
+            0.25,
+            0.25,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "description": "Landunit weights (lun%wtgcell), the l2g measure: sums exactly to 1 over the landunits of every gridcell, [-]",
+          "shape": [
+            "lun"
+          ],
+          "type": "parameter",
+          "units": "1"
+        }
+      }
+    },
+    "P2c": {
+      "equations": [
+        {
+          "lhs": "S_col",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "f_pft"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "W_col",
+          "rhs": {
+            "args": [],
+            "bindings": {
+              "f": "wtpft_col"
+            },
+            "name": "subgrid_parent_integral",
+            "op": "apply_operator"
+          }
+        },
+        {
+          "lhs": "M_col",
+          "rhs": {
+            "args": [
+              "S_col",
+              "W_col"
+            ],
+            "op": "/"
+          }
+        }
+      ],
+      "operators": {
+        "subgrid_n_children": {
+          "body": {
+            "args": [],
+            "expr": 1,
+            "filter": {
+              "args": [
+                {
+                  "args": [
+                    "pft_col",
+                    "j"
+                  ],
+                  "op": "index"
+                },
+                "i"
+              ],
+              "op": "=="
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "col"
+              },
+              "j": {
+                "from": "pft"
+              }
+            }
+          },
+          "defines": "subgrid_n_children",
+          "description": "Per-parent child count N(g) = sum_c [parent_of_child[c] = g], shape [parent]: the pure-hierarchy quantity (how many children each parent aggregates), useful on its own for checking a membership map against the CLM decomposition (e.g. the column counts per gridcell of a CLM land surface) and as the 'unity'-normalized sibling of the subgrid_parent_integral rule's weighted sums. parent_of_child is a free name resolved in the consuming component's scope (the same contract as the rule files of grids/subgrid/rules/).",
+          "params": []
+        },
+        "subgrid_parent_integral": {
+          "__esm_fixed_units": {
+            "args": [
+              "f",
+              "pft"
+            ],
+            "op": "*"
+          },
+          "body": {
+            "args": [
+              "f",
+              "pft_col"
+            ],
+            "expr": {
+              "args": [
+                "f",
+                "j"
+              ],
+              "op": "index"
+            },
+            "filter": {
+              "args": [
+                {
+                  "args": [
+                    "pft_col",
+                    "j"
+                  ],
+                  "op": "index"
+                },
+                "i"
+              ],
+              "op": "=="
+            },
+            "op": "faq",
+            "output_idx": [
+              "i"
+            ],
+            "ranges": {
+              "i": {
+                "from": "col"
+              },
+              "j": {
+                "from": "pft"
+              }
+            }
+          },
+          "defines": "integral",
+          "params": [
+            "f"
+          ],
+          "reference_only": true
+        }
+      },
+      "tests": [
+        {
+          "assertions": [
+            {
+              "coords": {
+                "col": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 2
+              },
+              "expected": 12,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 4
+              },
+              "expected": 8,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 5
+              },
+              "expected": 9,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 6
+              },
+              "expected": 10,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 7
+              },
+              "expected": 11,
+              "time": 0,
+              "variable": "S_col"
+            },
+            {
+              "coords": {
+                "col": 1
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 2
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 3
+              },
+              "expected": 1,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 4
+              },
+              "expected": 0.5,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 5
+              },
+              "expected": 0.5,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 6
+              },
+              "expected": 0.5,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 7
+              },
+              "expected": 0.5,
+              "time": 0,
+              "variable": "W_col"
+            },
+            {
+              "coords": {
+                "col": 1
+              },
+              "expected": 3,
+              "time": 0,
+              "variable": "M_col"
+            },
+            {
+              "coords": {
+                "col": 2
+              },
+              "expected": 12,
+              "time": 0,
+              "variable": "M_col"
+            },
+            {
+              "coords": {
+                "col": 3
+              },
+              "expected": 13,
+              "time": 0,
+              "variable": "M_col"
+            },
+            {
+              "coords": {
+                "col": 4
+              },
+              "expected": 16,
+              "time": 0,
+              "variable": "M_col"
+            },
+            {
+              "coords": {
+                "col": 5
+              },
+              "expected": 18,
+              "time": 0,
+              "variable": "M_col"
+            },
+            {
+              "coords": {
+                "col": 6
+              },
+              "expected": 20,
+              "time": 0,
+              "variable": "M_col"
+            },
+            {
+              "coords": {
+                "col": 7
+              },
+              "expected": 22,
+              "time": 0,
+              "variable": "M_col"
+            }
+          ],
+          "description": "Instant (0-0 span) gate for the patch->column aggregation, the SAME rule files under the p2c rename/rebind: S = [3,12,13,8,9,10,11] (per-column sums of the patch counting sequence f = 1..11 over the membership [1,1,2,2,2,3,3,4,5,6,7]: columns 1..3 carry patches (1,2)/(3,4,5)/(6,7), and the single-patch columns 4..7 carry f = 8/9/10/11), the weight integral W = [1,1,1,0.5,0.5,0.5,0.5] (wtpft sums to 1 over columns 1..3, the CLM identity M == S there), and the area mean M = S/W = [3,12,13,16,18,20,22] (the single-patch columns exercise the division, the p2c counterpart of the c2g M2 case). Exact in IEEE double arithmetic; rel 1e-12.",
+          "id": "p2c_numeric",
+          "time_span": {
+            "end": 0,
+            "start": 0
+          },
+          "tolerance": {
+            "rel": 1.0e-12
+          }
+        }
+      ],
+      "variables": {
+        "M_col": {
+          "description": "The p2c area-weighted mean of f_pft against wtpft_col: S/W = [3,12,13,16,18,20,22] (the identity on columns 1..3, the division 2S on the single-patch columns 4..7), [mm/s]",
+          "shape": [
+            "col"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "S_col": {
+          "description": "The p2c unity integral: per-column sums of f_pft over the patches of the column, [mm/s]",
+          "shape": [
+            "col"
+          ],
+          "type": "unknown",
+          "units": "mm/s"
+        },
+        "W_col": {
+          "description": "The p2c weight integral: per-column sums of the wtpft_col measure, [1,1,1,0.5,0.5,0.5,0.5], [1]",
+          "shape": [
+            "col"
+          ],
+          "type": "unknown",
+          "units": "1"
+        },
+        "f_pft": {
+          "default": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "description": "Integrand of the p2c integrals, the counting sequence 1..11, [mm/s]",
+          "shape": [
+            "pft"
+          ],
+          "type": "parameter",
+          "units": "mm/s"
+        },
+        "pft_col": {
+          "default": [
+            1,
+            1,
+            2,
+            2,
+            2,
+            3,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "description": "Column of each patch (patch%column): the p2c membership map, rebound onto the rule's parent_of_child at the import edge, [-]",
+          "shape": [
+            "pft"
+          ],
+          "type": "parameter",
+          "units": "1"
+        },
+        "pft_hi": {
+          "default": 0,
+          "description": "Ground upper bound of the p2c integral, rebound onto child_hi, [-]",
+          "type": "parameter",
+          "units": "1"
+        },
+        "pft_lo": {
+          "default": 0,
+          "description": "Ground lower bound of the p2c integral, rebound onto child_lo, [-]",
+          "type": "parameter",
+          "units": "1"
+        },
+        "wtpft_col": {
+          "default": [
+            0.5,
+            0.5,
+            0.25,
+            0.25,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "description": "Patch weights, the p2c measure: over columns 1..3 it is the CLM wtcol (sums exactly to 1, 0.5+0.5 and 0.25+0.25+0.5, binary-exact -- the identity M == S), and over the single-patch columns 4..7 it is 0.5, so the p2c mean exercises its DIVISION nontrivially (M = S/W = [3,12,13,16,18,20,22]), the p2c counterpart of the c2g M2 case, [-]",
+          "shape": [
+            "pft"
+          ],
+          "type": "parameter",
+          "units": "1"
+        }
+      }
+    }
+  }
+}
