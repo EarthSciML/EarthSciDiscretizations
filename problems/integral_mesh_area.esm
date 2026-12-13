@@ -1,0 +1,287 @@
+{
+ "esm": "2.6.0",
+ "metadata": {
+  "name": "integral_mesh_area",
+  "description": "Numeric driver for the two mesh-area integral rules of grids/unstructured_cells (rules/integral_mesh_area.esm and rules/integral_mesh_area_fields.esm): the whole-traced-cell area integral of a cell field and of a field bundle, lowered to the per-cell sums F = sum_j f[j] area[j] (a scalar) and F[i] = sum_j f[i,j] area[j] (one per field) -- the CMEPS med_phases_diag budget integrals (med_phases_diag_mod.F90) of the CESM mediator that stage2/cmeps_diag.esm of EqESM needs. The exemplar is hand-derivable in exact IEEE arithmetic: NCELL = 3 traced cells, the binary-exact areas area[j] = j/2 = [1/2, 1, 3/2] (the grid's shared fixture template unstructured_cells_exemplar_area, grids/unstructured_cells/mesh/exemplar_cells.esm) and the integer-valued cell field f = [1, 2, 3], so the scalar integral is 1/2 + 2 + 9/2 = 7 and the grid's mesh_area_total template gives the traced area A = 1/2 + 1 + 3/2 = 3; the bundle carries NFIELD = 2 budget fields f[i,j] = 10*i + j, so F = [11*1/2 + 12*1 + 13*3/2, 21*1/2 + 22*1 + 23*3/2] = [37, 67] -- every expected value a dyadic fraction, asserted at rel 1e-12. The lowering is an exact finite sum over the cells (the area integral of a cellwise-constant field), not a quadrature approximation, so the expected values carry no discretization error. Two models exercise the two where shapes: the plain cell-field edge (model MeshArea, test area_scalar) and the field-bundle edge (model MeshAreaFields, test area_fields).",
+  "license": "MIT",
+  "tags": [
+   "esd:problem",
+   "grid:unstructured_cells",
+   "rule:integral_mesh_area",
+   "rule:integral_mesh_area_fields",
+   "equation:integral"
+  ],
+  "references": [
+   {
+    "citation": "CESM CMEPS med_phases_diag_mod.F90: the mediator budget-area integrals of med_phases_diag."
+   }
+  ]
+ },
+ "metaparameters": {
+  "NCELL": {
+   "type": "integer",
+   "default": 3,
+   "description": "Number of traced mesh cells of the driver."
+  },
+  "NFIELD": {
+   "type": "integer",
+   "default": 2,
+   "description": "Number of budget fields of the bundle driver."
+  }
+ },
+ "index_sets": {
+  "cells": {
+   "kind": "interval",
+   "size": "NCELL"
+  },
+  "fld": {
+   "kind": "interval",
+   "size": "NFIELD"
+  }
+ },
+ "models": {
+  "MeshArea": {
+   "operator_imports": [
+    {
+     "ref": "../grids/unstructured_cells/rules/integral_mesh_area.esm",
+     "bindings": {
+      "NCELL": "NCELL",
+      "NFIELD": "NFIELD"
+     }
+    },
+    {
+     "ref": "../grids/unstructured_cells/mesh/exemplar_cells.esm",
+     "bindings": {
+      "NCELL": "NCELL",
+      "NFIELD": "NFIELD"
+     }
+    }
+   ],
+   "variables": {
+    "area": {
+     "type": "unknown",
+     "units": "m^2",
+     "shape": [
+      "cells"
+     ],
+     "description": "The traced-cell areas area[j] = j/2, binary-exact [1/2, 1, 3/2]: the grid's shared fixture template unstructured_cells_exemplar_area (grids/unstructured_cells/mesh/exemplar_cells.esm), [m^2]"
+    },
+    "f": {
+     "type": "parameter",
+     "units": "W",
+     "shape": [
+      "cells"
+     ],
+     "description": "The cell field f = [1, 2, 3], integer-valued, [W]",
+     "default": [
+      1.0,
+      2.0,
+      3.0
+     ]
+    },
+    "cell_lo": {
+     "type": "parameter",
+     "units": "m",
+     "description": "Lower domain bound free name (measure-free, esm-spec 4.2), [m]",
+     "default": 0.0
+    },
+    "cell_hi": {
+     "type": "parameter",
+     "units": "m",
+     "description": "Upper domain bound free name (measure-free), [m]",
+     "default": 0.0
+    },
+    "F": {
+     "type": "unknown",
+     "units": "W*m^2",
+     "description": "The lowered whole-traced-cell area integral F = sum_j f[j]*area[j]"
+    },
+    "A": {
+     "type": "unknown",
+     "units": "m^2",
+     "description": "Total traced-cell area A = sum_j area[j] from the grid's mesh_area_total template"
+    }
+   },
+   "equations": [
+    {
+     "lhs": "area",
+     "rhs": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "unstructured_cells_exemplar_area",
+      "bindings": {}
+     }
+    },
+    {
+     "lhs": "A",
+     "rhs": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "mesh_area_total",
+      "bindings": {}
+     }
+    },
+    {
+     "lhs": "F",
+     "rhs": {
+      "op": "integral",
+      "args": [
+       "f"
+      ],
+      "var": "cells",
+      "lower": "cell_lo",
+      "upper": "cell_hi"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "area_scalar",
+     "description": "Instant gate for the mesh-area integral: F = sum_j f[j]*area[j] = 1*1/2 + 2*1 + 3*3/2 = 7 -- the whole-traced-cell area integral of the CMEPS budget -- and the total traced area A = mesh_area_total() = 1/2 + 1 + 3/2 = 3; dyadic, exact in IEEE double arithmetic.",
+     "time_span": {
+      "start": 0.0,
+      "end": 0.0
+     },
+     "tolerance": {
+      "rel": 1e-12
+     },
+     "assertions": [
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 7.0
+      },
+      {
+       "variable": "A",
+       "time": 0.0,
+       "expected": 3.0
+      }
+     ]
+    }
+   ]
+  },
+  "MeshAreaFields": {
+   "operator_imports": [
+    {
+     "ref": "../grids/unstructured_cells/rules/integral_mesh_area_fields.esm",
+     "bindings": {
+      "NCELL": "NCELL",
+      "NFIELD": "NFIELD"
+     }
+    },
+    {
+     "ref": "../grids/unstructured_cells/mesh/exemplar_cells.esm",
+     "bindings": {
+      "NCELL": "NCELL",
+      "NFIELD": "NFIELD"
+     }
+    }
+   ],
+   "variables": {
+    "area": {
+     "type": "unknown",
+     "units": "m^2",
+     "shape": [
+      "cells"
+     ],
+     "description": "The traced-cell areas area[j] = j/2, binary-exact [1/2, 1, 3/2]: the grid's shared fixture template unstructured_cells_exemplar_area (grids/unstructured_cells/mesh/exemplar_cells.esm), [m^2]"
+    },
+    "f": {
+     "type": "parameter",
+     "units": "W",
+     "shape": [
+      "fld",
+      "cells"
+     ],
+     "description": "The budget bundle f[i,j] = 10*i + j, integer-valued, [W]",
+     "default": [
+      [
+       11.0,
+       12.0,
+       13.0
+      ],
+      [
+       21.0,
+       22.0,
+       23.0
+      ]
+     ]
+    },
+    "cell_lo": {
+     "type": "parameter",
+     "units": "m",
+     "description": "Lower domain bound free name (measure-free, esm-spec 4.2), [m]",
+     "default": 0.0
+    },
+    "cell_hi": {
+     "type": "parameter",
+     "units": "m",
+     "description": "Upper domain bound free name (measure-free), [m]",
+     "default": 0.0
+    },
+    "F": {
+     "type": "unknown",
+     "units": "W*m^2",
+     "shape": [
+      "fld"
+     ],
+     "description": "The lowered per-field area integrals F[i] = sum_j f[i,j]*area[j]"
+    }
+   },
+   "equations": [
+    {
+     "lhs": "area",
+     "rhs": {
+      "op": "apply_operator",
+      "args": [],
+      "name": "unstructured_cells_exemplar_area",
+      "bindings": {}
+     }
+    },
+    {
+     "lhs": "F",
+     "rhs": {
+      "op": "integral",
+      "args": [
+       "f"
+      ],
+      "var": "cells",
+      "lower": "cell_lo",
+      "upper": "cell_hi"
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "area_fields",
+     "description": "Instant gate for the field-bundle mesh-area integral: F[i] = sum_j f[i,j]*area[j] with f[i,j] = 10*i + j -- F = [11*1/2 + 12*1 + 13*3/2, 21*1/2 + 22*1 + 23*3/2] = [37, 67]; dyadic, exact in IEEE double arithmetic.",
+     "time_span": {
+      "start": 0.0,
+      "end": 0.0
+     },
+     "tolerance": {
+      "rel": 1e-12
+     },
+     "assertions": [
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 37.0,
+       "coords": {
+        "fld": 1
+       }
+      },
+      {
+       "variable": "F",
+       "time": 0.0,
+       "expected": 67.0,
+       "coords": {
+        "fld": 2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
