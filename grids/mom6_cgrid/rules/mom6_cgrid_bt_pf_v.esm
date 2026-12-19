@@ -1,0 +1,92 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_bt_pf_v",
+    "description": "The anomalous meridional barotropic pressure-force acceleration at a north face of the mom6_cgrid: PFv(i,j) = ((eta(i,j) - eta_PF(i,j)) * gtot_N(i,j) - (eta(i,j+1) - eta_PF(i,j+1)) * gtot_S(i,j+1)) * dgeo_de * IdyCv(i,j), the btloop_find_PF law of MOM_barotropic.F90:3311-3315 with eta_PF_BT the current eta: the free-surface height anomaly (eta - eta_PF) at the two cells bracketing the face, weighted by the effective total reduced gravity on each side (gtot_N at the north side of the south cell, gtot_S at the south side of the north cell, both at the face) and scaled by dgeo_de (the geopotential-to-SSH proportionality, 1.0 in the traced barotropic reference run) and the face's 1/length IdyCv. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_bt_pf_v(eta, eta_PF, gtot_N, gtot_S, dgeo_de, IdyCv) with eta/eta_PF/gtot_N/gtot_S/IdyCv declared [i,j] fields and dgeo_de a scalar (esm-spec 9.6.1 where clause; the scalar params need no where entry, cf. mom6_cgrid_flux_x's dt). SOLID-WALL BOUNDARIES (a basin closed by land): at j = N_J the north face is the closed north wall itself and gtot_S(*,j+1) is the south-side reduced gravity of the land cell beyond the domain, so PFv = 0 there (the wall face's velocity is zero and it never accelerates anything), matching the mom6_cgrid face rules' zeroed wall faces. The zonal sibling mom6_cgrid_bt_pf_u mirrors this along i with gtot_E/gtot_W and IdxCu at the east wall i = N_I.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:pressure-force", "order:0", "bc:wall", "axes:i,j"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_barotropic.F90 btloop_find_PF :3311-3315 (dgeo_de = 1.0 in the traced C_JRA_t62_mom6_dyn_inst reference run); the face conventions of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operators": {
+    "mom6_cgrid_bt_pf_v": {
+      "params": ["eta", "eta_PF", "gtot_N", "gtot_S", "dgeo_de", "IdyCv"],
+      "match": { "op": "mom6_cgrid_bt_pf_v", "args": ["eta", "eta_PF", "gtot_N", "gtot_S", "dgeo_de", "IdyCv"] },
+      "where": {
+        "eta": { "shape": ["i", "j"] },
+        "eta_PF": { "shape": ["i", "j"] },
+        "gtot_N": { "shape": ["i", "j"] },
+        "gtot_S": { "shape": ["i", "j"] },
+        "IdyCv": { "shape": ["i", "j"] }
+      },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, "N_I"], [1, { "op": "-", "args": ["N_J", 1] }]],
+          [[1, "N_I"], ["N_J", "N_J"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j"],
+            "args": ["eta", "eta_PF", "gtot_N", "gtot_S", "dgeo_de", "IdyCv"],
+            "ranges": { "i": [1, "N_I"], "j": [1, { "op": "-", "args": ["N_J", 1] }] },
+            "expr": {
+              "op": "*",
+              "args": [
+                {
+                  "op": "-",
+                  "args": [
+                    {
+                      "op": "*",
+                      "args": [
+                        {
+                          "op": "-",
+                          "args": [
+                            { "op": "index", "args": ["eta", "i", "j"] },
+                            { "op": "index", "args": ["eta_PF", "i", "j"] }
+                          ]
+                        },
+                        { "op": "index", "args": ["gtot_N", "i", "j"] }
+                      ]
+                    },
+                    {
+                      "op": "*",
+                      "args": [
+                        {
+                          "op": "-",
+                          "args": [
+                            { "op": "index", "args": ["eta", "i", { "op": "+", "args": ["j", 1] }] },
+                            { "op": "index", "args": ["eta_PF", "i", { "op": "+", "args": ["j", 1] }] }
+                          ]
+                        },
+                        { "op": "index", "args": ["gtot_S", "i", { "op": "+", "args": ["j", 1] }] }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "*",
+                  "args": [
+                    "dgeo_de",
+                    { "op": "index", "args": ["IdyCv", "i", "j"] }
+                  ]
+                }
+              ]
+            }
+          },
+          0.0
+        ]
+      }
+    }
+  }
+}
