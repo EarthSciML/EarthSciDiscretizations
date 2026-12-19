@@ -1,0 +1,76 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_del2vort",
+    "description": "The q-point vorticity Laplacian of the MOM6 horizontal viscosity on the mom6_cgrid: del2vort(X, Y)(i,j,k) = DY_dxBu(i,j)*(IdyCv(i+1,j)*X(i+1,j,k) - IdyCv(i,j)*X(i,j,k)) + DX_dyBu(i,j)*(IdxCu(i,j+1)*Y(i,j+1,k) - IdxCu(i,j)*Y(i,j,k)) with X = vort_xy_dx and Y = vort_xy_dy the q-point vorticity gradient components [i,j,k] (the Del2vort_q = (vort_xy_dx(I+1,j,k)*IdyCv(I+1,j) - vort_xy_dx(I,j,k)*IdyCv(I,j))*DY_dxBu(I,j) + (vort_xy_dy(i,J+1,k)*IdxCu(i,J+1) - vort_xy_dy(i,J,k)*IdxCu(i,J))*DX_dyBu(i,J) of MOM_hor_visc.F90 horizontal_viscosity :1366-1373). The forward differences of the transport-weighted gradient components across the q-point, scaled by the q-cell aspect ratios, so the Laplacian lives on the q-points (the Leith gate operand). SOLID-WALL BOUNDARIES: the q-points at the east/north edges (i = N_I reads the nonexistent X(i+1,j), j = N_J reads the nonexistent Y(i,j+1)) lie on the walls, so the i = N_I-1..N_I and j = N_J-1..N_J regions are the EXPLICIT zero strips — NOT clamped reads of nonexistent q-points. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_del2vort(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and the metrics are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:laplacian", "order:2", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, Del2vort_q at :1366-1373; the q-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operators": {
+    "mom6_cgrid_del2vort": {
+      "params": ["X", "Y"],
+      "match": { "op": "mom6_cgrid_del2vort", "args": ["X", "Y"] },
+      "where": { "X": { "shape": ["i", "j", "k"] }, "Y": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, { "op": "-", "args": ["N_I", 2] }], [1, { "op": "-", "args": ["N_J", 2] }], [1, "N_K"]],
+          [[{ "op": "-", "args": ["N_I", 1] }, "N_I"], [1, "N_J"], [1, "N_K"]],
+          [[1, { "op": "-", "args": ["N_I", 2] }], [{ "op": "-", "args": ["N_J", 1] }, "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "IdyCv", "IdxCu", "DY_dxBu", "DX_dyBu"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 2] }], "j": [1, { "op": "-", "args": ["N_J", 2] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                {
+                  "op": "*",
+                  "args": [
+                    { "op": "index", "args": ["DY_dxBu", "i", "j"] },
+                    {
+                      "op": "-",
+                      "args": [
+                        { "op": "*", "args": [{ "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, "j", "k"] }, { "op": "index", "args": ["IdyCv", { "op": "+", "args": ["i", 1] }, "j"] }] },
+                        { "op": "*", "args": [{ "op": "index", "args": ["X", "i", "j", "k"] }, { "op": "index", "args": ["IdyCv", "i", "j"] }] }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "*",
+                  "args": [
+                    { "op": "index", "args": ["DX_dyBu", "i", "j"] },
+                    {
+                      "op": "-",
+                      "args": [
+                        { "op": "*", "args": [{ "op": "index", "args": ["Y", "i", { "op": "+", "args": ["j", 1] }, "k"] }, { "op": "index", "args": ["IdxCu", "i", { "op": "+", "args": ["j", 1] }] }] },
+                        { "op": "*", "args": [{ "op": "index", "args": ["Y", "i", "j", "k"] }, { "op": "index", "args": ["IdxCu", "i", "j"] }] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

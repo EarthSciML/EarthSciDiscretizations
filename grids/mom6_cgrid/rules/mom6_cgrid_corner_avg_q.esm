@@ -1,0 +1,62 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_corner_avg_q",
+    "description": "The q-point corner average of a cell field on the mom6_cgrid: corner_avg_q(X)(i,j,k) = 0.25*((X(i,j,k) + X(i+1,j+1,k)) + (X(i,j+1,k) + X(i+1,j,k))), the mean of the four T-cell values around the q-point at the NE corner of cell (i,j): the SW cell X(i,j), the NE cell X(i+1,j+1), and the two intermediate cells (the Ah_q = 0.25*((Ah_h(i,j) + Ah_h(i+1,j)) + (Ah_h(i,j+1) + Ah_h(i+1,j+1))) of MOM_hor_visc.F90 horizontal_viscosity :1411-1415, the q-point biharmonic viscosity of the str_xy stress). Every region applies the one law mom6_q_corner_sum with region bindings (the same stencil the q-point mom6_cgrid_sum_q uses, here bound to the four CELL values around the q-point): the law is the scalar q-cell corner sum of the existing stencil scaled by 0.25. The average is UNMASKED: MOM6 does not mask the corner average (a masked q-point still gets the 0.25 cell mean, which the diffu/diffv stress divergence then multiplies by the mask-weighted hq), so the rule reads the bare cell field. SOLID-WALL BOUNDARIES: the q-points at the east edge (i = N_I) read the nonexistent cell X(i+1,j), and the q-points at the north edge (j = N_J) read the nonexistent cell X(i,j+1), so those regions are the EXPLICIT zero strips — NOT clamped reads of nonexistent cells. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_corner_avg_q(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause).",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:avg", "order:0", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, Ah_q at :1411-1415; the q-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }, { "ref": "../stencils/mom6_q_corner_sum.esm" }],
+  "operators": {
+    "mom6_cgrid_corner_avg_q": {
+      "params": ["X"],
+      "match": { "op": "mom6_cgrid_corner_avg_q", "args": ["X"] },
+      "where": { "X": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, { "op": "-", "args": ["N_I", 1] }], [1, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [["N_I", "N_I"], [1, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [[1, "N_I"], ["N_J", "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "const", "args": [], "value": 0.25, "units": "1" },
+                {
+                  "op": "apply_operator",
+                  "args": [],
+                  "name": "mom6_q_corner_sum",
+                  "bindings": {
+                    "x_s": { "op": "index", "args": ["X", "i", "j", "k"] },
+                    "x_n": { "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, { "op": "+", "args": ["j", 1] }, "k"] },
+                    "x_w": { "op": "index", "args": ["X", "i", { "op": "+", "args": ["j", 1] }, "k"] },
+                    "x_e": { "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, "j", "k"] }
+                  }
+                }
+              ]
+            }
+          },
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_vort_grad_y",
+    "description": "The meridional q-point vorticity gradient of the MOM6 horizontal viscosity on the mom6_cgrid: vort_grad_y(i,j,k) = DX_dyBu(i,j)*(IdxCv(i,j)*X(i,j,k) - IdxCv(i,j-1)*X(i,j-1,k)) with X = vort_xy the q-point relative vorticity [i,j,k] and IdxCv(i,j) = 1/dxCv the reciprocal of the north-face v-cell zonal length (the vort_xy_dy = (vort_xy(i,J,k)*IdxCv(i,J) - vort_xy(i,J-1,k)*IdxCv(i,J-1))*DX_dyBu(i,J) of MOM_hor_visc.F90 horizontal_viscosity :1361-1364, the second operand of the Leith vorticity Laplacian Del2vort_q). The backward difference of the transport-weighted vorticity across the q-point is scaled by the dimensionless DX_dyBu = dxBu/dyBu aspect ratio of the q-cell, so the gradient lives on the q-points. NOT the mom6_cgrid_grad_y law: grad_y is the FORWARD difference of a cell field onto the north faces with the IdyCv weight, while this is the BACKWARD difference of a q-point field with the IdxCv weight scaled by DX_dyBu — the two live on different grid locations with different weights, so a consumer of the vorticity gradient must import this rule rather than grad_y. SOLID-WALL BOUNDARIES: the q-points at the south domain edge (j = 1) read the nonexistent q-point (i,j-1), and the q-points at the north edge (j = N_J) lie on the north wall, so the j = 1 and j = N_J regions are the EXPLICIT zero strips vort_grad_y(i,1,k) = vort_grad_y(i,N_J,k) = 0. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_vort_grad_y(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdxCv/DX_dyBu are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:vort", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, vort_xy_dy at :1361-1364; the q-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operators": {
+    "mom6_cgrid_vort_grad_y": {
+      "params": ["X"],
+      "match": { "op": "mom6_cgrid_vort_grad_y", "args": ["X"] },
+      "where": { "X": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, "N_I"], [2, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [[1, "N_I"], [1, 1], [1, "N_K"]],
+          [[1, "N_I"], ["N_J", "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdxCv", "DX_dyBu"],
+            "ranges": { "i": [1, "N_I"], "j": [2, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["DX_dyBu", "i", "j"] },
+                {
+                  "op": "-",
+                  "args": [
+                    { "op": "*", "args": [{ "op": "index", "args": ["X", "i", "j", "k"] }, { "op": "index", "args": ["IdxCv", "i", "j"] }] },
+                    { "op": "*", "args": [{ "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }, { "op": "index", "args": ["IdxCv", "i", { "op": "-", "args": ["j", 1] }] }] }
+                  ]
+                }
+              ]
+            }
+          },
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

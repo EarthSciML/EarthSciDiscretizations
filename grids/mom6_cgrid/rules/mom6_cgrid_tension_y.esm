@@ -1,0 +1,56 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_tension_y",
+    "description": "The meridional h-point tension rate of the MOM6 horizontal viscosity on the mom6_cgrid: tension_y(i,j,k) = DX_dyT(i,j)*(IdxCv(i,j)*X(i,j,k) - IdxCv(i,j-1)*X(i,j-1,k)) with X a cell velocity field [i,j,k] and IdxCv(i,j) = 1/dxCv the reciprocal of the north-face v-cell zonal length (the dvdy = (IdxCv(i,j)*v(i,j,k) - IdxCv(i,j-1)*v(i,j-1,k))*DX_dyT(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1296-1302, the second term of the h-point tension sh_xx = dudx - dvdy). The backward difference of the transport-weighted velocity across the cell is scaled by the dimensionless DX_dyT = dxT/dyT aspect ratio of the cell, so the rate lives on the T cells. SOLID-WALL BOUNDARY: the south edge of cell j = 1 is a wall whose south neighbor face does not exist, so the j = 1 region is the EXPLICIT zero strip tension_y(i,1,k) = 0 — NOT a clamped read of the nonexistent cell j = 0. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_tension_y(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdxCv/DX_dyT are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:strain", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, dvdy at :1296-1302; the h-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operators": {
+    "mom6_cgrid_tension_y": {
+      "params": ["X"],
+      "match": { "op": "mom6_cgrid_tension_y", "args": ["X"] },
+      "where": { "X": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, "N_I"], [2, "N_J"], [1, "N_K"]],
+          [[1, "N_I"], [1, 1], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdxCv", "DX_dyT"],
+            "ranges": { "i": [1, "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["DX_dyT", "i", "j"] },
+                {
+                  "op": "-",
+                  "args": [
+                    { "op": "*", "args": [{ "op": "index", "args": ["IdxCv", "i", "j"] }, { "op": "index", "args": ["X", "i", "j", "k"] }] },
+                    { "op": "*", "args": [{ "op": "index", "args": ["IdxCv", "i", { "op": "-", "args": ["j", 1] }] }, { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }] }
+                  ]
+                }
+              ]
+            }
+          },
+          0.0
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_shear_y",
+    "description": "The meridional q-point shear rate of the MOM6 horizontal viscosity on the mom6_cgrid: shear_y(i,j,k) = DX_dyBu(i,j)*(IdxCu(i,j+1)*X(i,j+1,k) - IdxCu(i,j)*X(i,j,k)) with X a face velocity field [i,j,k] and IdxCu(i,j) = 1/dxCu the reciprocal of the east-face u-cell zonal length (the dudy = (u(i,j+1,k)*IdxCu(i,j+1) - u(i,j,k)*IdxCu(i,j))*DX_dyBu(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1311-1317, the second term of the q-point shear sh_xy = mask2dBu*(dvdx + dudy)). The forward difference of the transport-weighted velocity across the q-point is scaled by the dimensionless DX_dyBu = dxBu/dyBu aspect ratio of the q-cell, so the rate lives on the q-points at the NE corners of the T cells. SOLID-WALL BOUNDARY: the q-points at the north domain edge (j = N_J) lie on the north wall, where the u-face beyond (u(i,N_J+1)) does not exist, so the j = N_J region is the EXPLICIT zero strip shear_y(i,N_J,k) = 0 — NOT a clamped read of the nonexistent face. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_shear_y(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdxCu/DX_dyBu are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:strain", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, dudy at :1311-1317; the q-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operators": {
+    "mom6_cgrid_shear_y": {
+      "params": ["X"],
+      "match": { "op": "mom6_cgrid_shear_y", "args": ["X"] },
+      "where": { "X": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, "N_I"], [1, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [[1, "N_I"], ["N_J", "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdxCu", "DX_dyBu"],
+            "ranges": { "i": [1, "N_I"], "j": [1, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["DX_dyBu", "i", "j"] },
+                {
+                  "op": "-",
+                  "args": [
+                    { "op": "*", "args": [{ "op": "index", "args": ["X", "i", { "op": "+", "args": ["j", 1] }, "k"] }, { "op": "index", "args": ["IdxCu", "i", { "op": "+", "args": ["j", 1] }] }] },
+                    { "op": "*", "args": [{ "op": "index", "args": ["X", "i", "j", "k"] }, { "op": "index", "args": ["IdxCu", "i", "j"] }] }
+                  ]
+                }
+              ]
+            }
+          },
+          0.0
+        ]
+      }
+    }
+  }
+}

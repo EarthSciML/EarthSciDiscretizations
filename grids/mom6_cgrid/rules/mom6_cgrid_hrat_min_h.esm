@@ -1,0 +1,76 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_hrat_min_h",
+    "description": "The h-point thickness-ratio bound of the MOM6 horizontal viscosity on the mom6_cgrid: hrat_min_h(X, Y)(i,j,k) = min(1, min(min(X(i,j,k), X(i-1,j,k)), min(Y(i,j,k), Y(i,j-1,k)))/(h(i,j,k) + h_neglect)) with X = h_u and Y = h_v the face thicknesses [i,j,k] (the hrat_min_h = min(1, min(h_u(i,j), h_u(i-1,j), h_v(i,j), h_v(i,j-1))/(h(i,j) + h_neglect)) of MOM_hor_visc.F90 horizontal_viscosity :1596-1603, the h-point viscosity bound of the Ah_h biharmonic-viscosity cap). The ratio of the smallest of the four face thicknesses around the cell to the cell thickness (floored by the h_neglect scalar) is capped at 1. SOLID-WALL STRIPS: the west column (i = 1) reads the nonexistent X(i-1,j) and the south row (j = 1) reads the nonexistent Y(i,j-1), so those regions carry the EXPLICIT zero value — they are stencil-supply strips, not clamped reads. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_hrat_min_h(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and h/h_neglect are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:bound", "order:0", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, hrat_min_h at :1596-1603; the h-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operators": {
+    "mom6_cgrid_hrat_min_h": {
+      "params": ["X", "Y"],
+      "match": { "op": "mom6_cgrid_hrat_min_h", "args": ["X", "Y"] },
+      "where": { "X": { "shape": ["i", "j", "k"] }, "Y": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[2, "N_I"], [2, "N_J"], [1, "N_K"]],
+          [[1, 1], [1, "N_J"], [1, "N_K"]],
+          [[2, "N_I"], [1, 1], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "h", "h_neglect"],
+            "ranges": { "i": [2, "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "min",
+              "args": [
+                { "op": "const", "args": [], "value": 1.0, "units": "1" },
+                {
+                  "op": "/",
+                  "args": [
+                    {
+                      "op": "min",
+                      "args": [
+                        {
+                          "op": "min",
+                          "args": [
+                            { "op": "index", "args": ["X", "i", "j", "k"] },
+                            { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, "j", "k"] }
+                          ]
+                        },
+                        {
+                          "op": "min",
+                          "args": [
+                            { "op": "index", "args": ["Y", "i", "j", "k"] },
+                            { "op": "index", "args": ["Y", "i", { "op": "-", "args": ["j", 1] }, "k"] }
+                          ]
+                        }
+                      ]
+                    },
+                    { "op": "+", "args": [{ "op": "index", "args": ["h", "i", "j", "k"] }, "h_neglect"] }
+                  ]
+                }
+              ]
+            }
+          },
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}
