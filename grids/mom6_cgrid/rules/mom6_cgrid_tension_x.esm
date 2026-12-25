@@ -1,0 +1,75 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_tension_x",
+    "description": "The zonal h-point tension rate of the MOM6 horizontal viscosity on the mom6_cgrid: tension_x(i,j,k) = DY_dxT(i,j)*(IdyCu(i,j)*X(i,j,k) - IdyCu(i-1,j)*X(i-1,j,k)) with X a cell velocity field [i,j,k] and IdyCu(i,j) = 1/dyCu the reciprocal of the east-face u-cell meridional length (the dudx = (IdyCu(i,j)*u(i,j,k) - IdyCu(i-1,j)*u(i-1,j,k))*DY_dxT(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1289-1295, the first term of the h-point tension sh_xx = dudx - dvdy). The backward difference of the transport-weighted velocity across the cell is scaled by the dimensionless DY_dxT = dyT/dxT aspect ratio of the cell, so the rate lives on the T cells. CLOSED WALLS: the west face of cell i = 1 is the west wall, whose face velocity u(0,j) is 0 in MOM6, so the i = 1 region drops only that term: tension_x(1,j,k) = DY_dxT(1,j)*(IdyCu(1,j)*X(1,j,k)). The east wall needs no region of its own: its face i = N_I is stored and carries the zero wall velocity. ASSUMPTION: the dropped wall value is exactly 0 for a velocity, but not for X = Del2u, whose value on the west wall face, Idxdy2u(0,j)*(dy2h(1,j)*sh_xx(1,j)), this grid has no storage for; a consumer that needs the biharmonic stress of the cells along the west wall carries a land column at i = 1. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_tension_x(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdyCu/DY_dxT are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:strain", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, dudx at :1289-1295; the h-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" }
+  ],
+  "operators": {
+    "mom6_cgrid_tension_x": {
+      "params": ["X"],
+      "match": { "op": "mom6_cgrid_tension_x", "args": ["X"] },
+      "where": { "X": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[2, "N_I"], [1, "N_J"], [1, "N_K"]],
+          [[1, 1], [1, "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdyCu", "DY_dxT"],
+            "ranges": { "i": [2, "N_I"], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DY_dxT", "i", "j"] },
+                "w_p": { "op": "index", "args": ["IdyCu", "i", "j"] },
+                "x_p": { "op": "index", "args": ["X", "i", "j", "k"] },
+                "w_m": { "op": "index", "args": ["IdyCu", { "op": "-", "args": ["i", 1] }, "j"] },
+                "x_m": { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, "j", "k"] }
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdyCu", "DY_dxT"],
+            "ranges": { "i": [1, 1], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DY_dxT", "i", "j"] },
+                "w_p": { "op": "index", "args": ["IdyCu", "i", "j"] },
+                "x_p": { "op": "index", "args": ["X", "i", "j", "k"] },
+                "w_m": 0.0,
+                "x_m": 0.0
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

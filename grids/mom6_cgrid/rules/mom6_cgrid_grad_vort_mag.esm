@@ -1,0 +1,69 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_grad_vort_mag",
+    "description": "The h-point magnitude of the q-point vorticity gradient on the mom6_cgrid: grad_vort_mag(X, Y)(i,j,k) = sqrt((0.5*(X(i,j,k) + X(i,j-1,k)))^2 + (0.5*(Y(i,j,k) + Y(i-1,j,k)))^2) with X = vort_xy_dx and Y = vort_xy_dy the q-point vorticity gradient components [i,j,k] (the vert_vort_mag = sqrt((0.5*(vort_xy_dx(i,j) + vort_xy_dx(i,j-1)))^2 + (0.5*(vort_xy_dy(i,j) + vort_xy_dy(i-1,j)))^2) of MOM_hor_visc.F90 horizontal_viscosity :1360-1362, the USE_BETA_IN_LEITH = False form of the Leith viscosity magnitude). Each component is averaged across the q-points of the cell (the south neighbor for the zonal component, the west neighbor for the meridional one), then the RMS is formed on the T cells. CLOSED WALLS: the west face of the cells i = 1 and the south face of the cells j = 1 lie on the wall. The gradient along a wall face is a difference of two masked wall vorticities, both 0, so Y(0,j) and X(i,0) are exactly 0 in MOM6 and those regions drop only that term, keeping the 0.5 weight. The east and north walls need no region, because their faces are stored and carry the same 0. The beta term of USE_BETA_IN_LEITH would make the wall values nonzero; it is off in the reference run and is not part of this rule. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_grad_vort_mag(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause).",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:vort", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, vert_vort_mag at :1360-1362; the h-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_vort_grad_mag.esm" }
+  ],
+  "operators": {
+    "mom6_cgrid_grad_vort_mag": {
+      "params": ["X", "Y"],
+      "match": { "op": "mom6_cgrid_grad_vort_mag", "args": ["X", "Y"] },
+      "where": { "X": { "shape": ["i", "j", "k"] }, "Y": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[2, "N_I"], [2, "N_J"], [1, "N_K"]],
+          [[1, 1], [2, "N_J"], [1, "N_K"]],
+          [[2, "N_I"], [1, 1], [1, "N_K"]],
+          [[1, 1], [1, 1], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [2, "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": { "op": "index", "args": ["Y", { "op": "-", "args": ["i", 1] }, "j", "k"] } } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [1, 1], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": 0.0 } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [2, "N_I"], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": 0.0, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": { "op": "index", "args": ["Y", { "op": "-", "args": ["i", 1] }, "j", "k"] } } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [1, 1], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": 0.0, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": 0.0 } }
+          }
+        ]
+      }
+    }
+  }
+}

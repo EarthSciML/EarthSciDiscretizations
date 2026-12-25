@@ -1,0 +1,75 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_shear_y",
+    "description": "The meridional q-point shear rate of the MOM6 horizontal viscosity on the mom6_cgrid: shear_y(i,j,k) = DX_dyBu(i,j)*(IdxCu(i,j+1)*X(i,j+1,k) - IdxCu(i,j)*X(i,j,k)) with X a face velocity field [i,j,k] and IdxCu(i,j) = 1/dxCu the reciprocal of the east-face u-cell zonal length (the dudy = (u(i,j+1,k)*IdxCu(i,j+1) - u(i,j,k)*IdxCu(i,j))*DX_dyBu(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1311-1317, the second term of the q-point shear sh_xy = mask2dBu*(dvdx + dudy)). The forward difference of the transport-weighted velocity across the q-point is scaled by the dimensionless DX_dyBu = dxBu/dyBu aspect ratio of the q-cell, so the rate lives on the q-points at the NE corners of the T cells. CLOSED WALLS: the q-points j = N_J lie on the north wall, and the u-face north of them, u(i,N_J+1), is a land face whose velocity is 0 in MOM6, so the j = N_J region drops only that term: shear_y(i,N_J,k) = -DX_dyBu(i,N_J)*(X(i,N_J,k)*IdxCu(i,N_J)). MOM6 computes this value too and then multiplies it by mask2dBu, which is 0 on the wall (free slip), so a consumer must apply the mask as the Fortran does. The q-points i = N_I read only the stored east-wall faces. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_shear_y(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdxCu/DX_dyBu are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:strain", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, dudy at :1311-1317; the q-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" }
+  ],
+  "operators": {
+    "mom6_cgrid_shear_y": {
+      "params": ["X"],
+      "match": { "op": "mom6_cgrid_shear_y", "args": ["X"] },
+      "where": { "X": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, "N_I"], [1, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [[1, "N_I"], ["N_J", "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdxCu", "DX_dyBu"],
+            "ranges": { "i": [1, "N_I"], "j": [1, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DX_dyBu", "i", "j"] },
+                "w_p": { "op": "index", "args": ["IdxCu", "i", { "op": "+", "args": ["j", 1] }] },
+                "x_p": { "op": "index", "args": ["X", "i", { "op": "+", "args": ["j", 1] }, "k"] },
+                "w_m": { "op": "index", "args": ["IdxCu", "i", "j"] },
+                "x_m": { "op": "index", "args": ["X", "i", "j", "k"] }
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdxCu", "DX_dyBu"],
+            "ranges": { "i": [1, "N_I"], "j": ["N_J", "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DX_dyBu", "i", "j"] },
+                "w_p": 0.0,
+                "x_p": 0.0,
+                "w_m": { "op": "index", "args": ["IdxCu", "i", "j"] },
+                "x_m": { "op": "index", "args": ["X", "i", "j", "k"] }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

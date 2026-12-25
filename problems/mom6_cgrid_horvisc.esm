@@ -1,0 +1,2092 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_horvisc",
+    "description": "Numeric conformance problem for the mom6_cgrid horizontal-viscosity rules (grids/mom6_cgrid/rules/mom6_cgrid_{tension_x,tension_y,shear_x,shear_y,laplacian_u,laplacian_v,vort_grad_x,vort_grad_y,del2vort,corner_avg_h,corner_avg_q,grad_vort_mag,hq,hrat_min_h,hrat_min_q,div_stress_u,div_stress_v}.esm, plus the existing avg_u/avg_v/mask2dBu) on a tiny 5x5x1 basin closed by solid walls (the grid metaparameters N_I/N_J/N_K are bound to 5/5/1 by the simulation manifest). The model chains the strain-rate, strain-Laplacian, vorticity-gradient/Laplacian, thickness-ratio and stress-divergence laws of MOM_hor_visc.F90 horizontal_viscosity (:1289-1317, :1335-1343, :1357-1373, :1386-1388, :1411-1415, :1585-1610, :1795-1813) the way the EqESM stage-2 mom6_hor_visc.esm consumer does: the h-point tension sh_xx = dudx − dvdy and its _s smooth-velocity variant, the q-point shears with the mask2dBu product (sh_xy/vort_xy and the _s variants), the strain Laplacians Del2u/Del2v, the Leith chain operands vort_xy_dx/_dy, Del2vort_q, the h-point corner average Del2vort_h and the gradient magnitude vert_vort_mag, the face thicknesses h_u/h_v (via the ESD avg_u/avg_v rules, whose wall faces carry the wet cell's thickness), the harmonic-mean thickness hq and the thickness-ratio bounds hrat_min_h/_q, the q-point corner average Ah_q, the biharmonic tension stress str_xx = (−Kh_h·sh_xx + Ah_h·(tension_x(Del2u) − tension_y(Del2v)) − BS_coeff_h·sh_xx_s)·(h·reduction_xx) — the biharmonic viscosity as the tension of the strain Laplacian, one tension rule applied to Del2u/Del2v — and the stress divergences diffu/diffv. The wall convention is MOM6's for a basin closed by land: velocities on the closed wall faces are 0 (u on the east wall faces, v on the north wall faces), mask2dBu is 0 on every wall q-point, and each rule drops exactly the terms MOM6 has as 0 beyond a wall. Two operands of the chain, Del2u/Del2v and Del2vort_q, are NOT 0 on the west and south walls in MOM6 and have no storage there, so str_xx, diffu, diffv and Del2vort_h are not asserted next to those two walls; the corner average and the stress divergence are asserted there through vort_xy_h, diffu_lap and diffv_lap, whose operands have no such value. EVALUATION FORM: the mask2dBu products of the q-point shear/vorticity equations are written as explicit faq index loops, because the Julia tree-walk evaluator of EarthSciAST 184aa13d3 does not broadcast an [i,j] operand (a parameter array or a makearray result) against an [i,j,k] one (E_TREEWALK_CONSTARRAY_NDIM / E_TREEWALK_MAKEARRAY_NDIM), the same convention as the sibling mom6_cgrid_momentum problem; the arithmetic and its association are those of the consumer chain. ASSERTION TOLERANCE: rel 1e-12. EXPECTED VALUES come from an independent evaluation of the MOM_hor_visc.F90 formulas on the basin padded with two rings of land (velocities 0 on land, mask2dBu 0 on the walls, land faces of zero thickness in hq/hrat_min_q and of the wet cell's thickness in h_u/h_v and hrat_min_h), with no rule output used.",
+    "license": "MIT",
+    "tags": [
+      "esd:problem",
+      "grid:mom6_cgrid",
+      "rule:mom6_cgrid_tension_x",
+      "rule:mom6_cgrid_tension_y",
+      "rule:mom6_cgrid_shear_x",
+      "rule:mom6_cgrid_shear_y",
+      "rule:mom6_cgrid_laplacian_u",
+      "rule:mom6_cgrid_laplacian_v",
+      "rule:mom6_cgrid_vort_grad_x",
+      "rule:mom6_cgrid_vort_grad_y",
+      "rule:mom6_cgrid_del2vort",
+      "rule:mom6_cgrid_corner_avg_h",
+      "rule:mom6_cgrid_corner_avg_q",
+      "rule:mom6_cgrid_grad_vort_mag",
+      "rule:mom6_cgrid_hq",
+      "rule:mom6_cgrid_hrat_min_h",
+      "rule:mom6_cgrid_hrat_min_q",
+      "rule:mom6_cgrid_div_stress_u",
+      "rule:mom6_cgrid_div_stress_v"
+    ],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity :1289-1317 (tension/shear rates), :1335-1343 (Del2u/Del2v), :1357-1373 (vorticity gradients and Laplacian), :1386-1388 (Del2vort_h), :1411-1415 (Ah_q), :1585-1610 (hq, hrat_min), :1795-1813 (diffu/diffv)."
+      }
+    ]
+  },
+  "models": {
+    "HorViscNumeric": {
+      "operator_imports": [
+        { "ref": "../grids/mom6_cgrid/grid.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_avg_u.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_avg_v.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_mask2dBu.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_tension_x.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_tension_y.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_shear_x.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_shear_y.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_laplacian_u.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_laplacian_v.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_vort_grad_x.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_vort_grad_y.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_del2vort.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_corner_avg_h.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_corner_avg_q.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_grad_vort_mag.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_hq.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_hrat_min_h.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_hrat_min_q.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_div_stress_u.esm" },
+        { "ref": "../grids/mom6_cgrid/rules/mom6_cgrid_div_stress_v.esm" }
+      ],
+      "variables": {
+        "mask2dT": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 0.0, "description": "0/1 ocean-cell indicator on the T cells (all ocean)." },
+        "u": { "type": "parameter", "units": "m/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "East-face zonal velocity (0 on the east wall faces i = N_I)." },
+        "v": { "type": "parameter", "units": "m/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "North-face meridional velocity (0 on the north wall faces j = N_J)." },
+        "us": { "type": "parameter", "units": "m/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Smooth_x9_uv-smoothed east-face zonal velocity (0 on the east wall faces)." },
+        "vs": { "type": "parameter", "units": "m/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Smooth_x9_uv-smoothed north-face meridional velocity (0 on the north wall faces)." },
+        "h": { "type": "parameter", "units": "m", "shape": ["i", "j", "k"], "default": 0.0, "description": "Layer thickness on the T cells." },
+        "Ah_h": { "type": "parameter", "units": "m^4/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Biharmonic viscosity on the T cells (the Ah_q corner-average operand)." },
+        "str_xy": { "type": "parameter", "units": "m^3/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point shearing stress, the div_stress_u/v operand (0 on the east and north wall q-points, as mask2dBu makes it in MOM6)." },
+        "Kh_h": { "type": "parameter", "units": "m^2/s", "default": 0.0, "description": "Laplacian viscosity on the T cells." },
+        "BS_coeff_h": { "type": "parameter", "units": "m^2/s", "default": 0.0, "description": "Biharmonic smoothing coefficient on the T cells (the sh_xx_s weight)." },
+        "reduction_xx": { "type": "parameter", "units": "1", "default": 0.0, "description": "The str_xx stress reduction factor." },
+        "h_neglect": { "type": "parameter", "units": "m", "default": 0.0, "description": "Thickness denominator floor of hrat_min and the stress divergences." },
+        "h_neglect3": { "type": "parameter", "units": "m", "default": 0.0, "description": "Thickness denominator floor of the hq harmonic mean." },
+        "IdxCu": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.0, "description": "1/zonal length of the u-cells at the east faces." },
+        "IdyCu": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.0, "description": "1/meridional length of the u-cells at the east faces." },
+        "IdxCv": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.0, "description": "1/zonal length of the v-cells at the north faces." },
+        "IdyCv": { "type": "parameter", "units": "1/m", "shape": ["i", "j"], "default": 0.0, "description": "1/meridional length of the v-cells at the north faces." },
+        "DY_dxT": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 0.0, "description": "dyT/dxT aspect ratio of the T cells." },
+        "DX_dyT": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 0.0, "description": "dxT/dyT aspect ratio of the T cells." },
+        "DY_dxBu": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 0.0, "description": "dyBu/dxBu aspect ratio of the q-cells." },
+        "DX_dyBu": { "type": "parameter", "units": "1", "shape": ["i", "j"], "default": 0.0, "description": "dxBu/dyBu aspect ratio of the q-cells." },
+        "Idx2dyCu": { "type": "parameter", "units": "1/m^3", "shape": ["i", "j"], "default": 0.0, "description": "1/(dx2dy) curvature reciprocal of the u-cells." },
+        "Idxdy2u": { "type": "parameter", "units": "1/m^3", "shape": ["i", "j"], "default": 0.0, "description": "1/(dxdy2) curvature reciprocal of the u-cells." },
+        "Idxdy2v": { "type": "parameter", "units": "1/m^3", "shape": ["i", "j"], "default": 0.0, "description": "1/(dxdy2) curvature reciprocal of the v-cells." },
+        "Idx2dyCv": { "type": "parameter", "units": "1/m^3", "shape": ["i", "j"], "default": 0.0, "description": "1/(dx2dy) curvature reciprocal of the v-cells." },
+        "dx2h": { "type": "parameter", "units": "m^2", "shape": ["i", "j"], "default": 0.0, "description": "Squared zonal spacing of the T cells." },
+        "dy2h": { "type": "parameter", "units": "m^2", "shape": ["i", "j"], "default": 0.0, "description": "Squared meridional spacing of the T cells." },
+        "dx2q": { "type": "parameter", "units": "m^2", "shape": ["i", "j"], "default": 0.0, "description": "Squared zonal spacing of the q-cells." },
+        "dy2q": { "type": "parameter", "units": "m^2", "shape": ["i", "j"], "default": 0.0, "description": "Squared meridional spacing of the q-cells." },
+        "IareaCu": { "type": "parameter", "units": "1/m^2", "shape": ["i", "j"], "default": 0.0, "description": "1/area of the u-cells at the east faces." },
+        "IareaCv": { "type": "parameter", "units": "1/m^2", "shape": ["i", "j"], "default": 0.0, "description": "1/area of the v-cells at the north faces." },
+        "h_u": { "type": "unknown", "units": "m", "shape": ["i", "j", "k"], "default": 0.0, "description": "Face thickness avg_u(h) at the east faces." },
+        "h_v": { "type": "unknown", "units": "m", "shape": ["i", "j", "k"], "default": 0.0, "description": "Face thickness avg_v(h) at the north faces." },
+        "mask2dBu": { "type": "unknown", "units": "1", "shape": ["i", "j"], "default": 0.0, "description": "The q-point mask, the mask2dBu target." },
+        "dudx": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Zonal h-point tension rate, the tension_x target." },
+        "dvdy": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Meridional h-point tension rate, the tension_y target." },
+        "sh_xx": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "H-point tension strain rate dudx − dvdy." },
+        "dudx_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "tension_x of the smoothed velocity us." },
+        "dvdy_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "tension_y of the smoothed velocity vs." },
+        "sh_xx_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "H-point tension strain rate of the smoothed velocities." },
+        "dvdx": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Zonal q-point shear rate, the shear_x target." },
+        "dudy": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Meridional q-point shear rate, the shear_y target." },
+        "sh_xy": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point shear strain rate mask2dBu*(dvdx + dudy)." },
+        "vort_xy": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point relative vorticity mask2dBu*(dvdx − dudy)." },
+        "dvdx_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "shear_x of the smoothed velocity vs." },
+        "dudy_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "shear_y of the smoothed velocity us." },
+        "sh_xy_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point shear strain rate of the smoothed velocities." },
+        "vort_xy_s": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point relative vorticity of the smoothed velocities." },
+        "Del2u": { "type": "unknown", "units": "1/(m s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "Strain Laplacian at the u-points, the laplacian_u target." },
+        "Del2v": { "type": "unknown", "units": "1/(m s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "Strain Laplacian at the v-points, the laplacian_v target." },
+        "vort_xy_dx": { "type": "unknown", "units": "1/(m s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "Zonal q-point vorticity gradient, the vort_grad_x target." },
+        "vort_xy_dy": { "type": "unknown", "units": "1/(m s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "Meridional q-point vorticity gradient, the vort_grad_y target." },
+        "Del2vort_q": { "type": "unknown", "units": "1/(m^2 s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point vorticity Laplacian, the del2vort target." },
+        "Del2vort_h": { "type": "unknown", "units": "1/(m^2 s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "H-point corner average of Del2vort_q, the corner_avg_h target." },
+        "vert_vort_mag": { "type": "unknown", "units": "1/(m s)", "shape": ["i", "j", "k"], "default": 0.0, "description": "Vorticity-gradient magnitude, the grad_vort_mag target." },
+        "hq": { "type": "unknown", "units": "m", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point harmonic-mean thickness, the hq target." },
+        "hrat_min_h": { "type": "unknown", "units": "1", "shape": ["i", "j", "k"], "default": 0.0, "description": "H-point thickness-ratio bound, the hrat_min_h target." },
+        "hrat_min_q": { "type": "unknown", "units": "1", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point thickness-ratio bound, the hrat_min_q target." },
+        "Ah_q": { "type": "unknown", "units": "m^4/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "Q-point biharmonic viscosity, the corner_avg_q target." },
+        "str_xx": { "type": "unknown", "units": "m^3/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "H-point biharmonic tension stress (−Kh_h·sh_xx + Ah_h·(tension_x(Del2u) − tension_y(Del2v)) − BS_coeff_h·sh_xx_s)·(h·reduction_xx)." },
+        "diffu": { "type": "unknown", "units": "m/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "Zonal stress divergence at the u-points, the div_stress_u target." },
+        "diffv": { "type": "unknown", "units": "m/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "Meridional stress divergence at the v-points, the div_stress_v target." },
+        "vort_xy_h": { "type": "unknown", "units": "1/s", "shape": ["i", "j", "k"], "default": 0.0, "description": "H-point corner average of the masked vorticity vort_xy, the corner_avg_h wall case whose dropped corners are exactly 0." },
+        "str_xx_lap": { "type": "unknown", "units": "m^3/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "The Laplacian part of the tension stress alone, -Kh_h*sh_xx*(h*reduction_xx), which has no unstored wall operand." },
+        "diffu_lap": { "type": "unknown", "units": "m/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "Zonal divergence of str_xy and str_xx_lap, the div_stress_u wall case." },
+        "diffv_lap": { "type": "unknown", "units": "m/s^2", "shape": ["i", "j", "k"], "default": 0.0, "description": "Meridional divergence of str_xy and str_xx_lap, the div_stress_v wall case." }
+      },
+      "equations": [
+        { "lhs": "h_u", "rhs": { "op": "mom6_cgrid_avg_u", "args": ["h"] } },
+        { "lhs": "h_v", "rhs": { "op": "mom6_cgrid_avg_v", "args": ["h"] } },
+        { "lhs": "mask2dBu", "rhs": { "op": "mom6_cgrid_mask2dBu", "args": ["mask2dT"] } },
+        { "lhs": "dudx", "rhs": { "op": "mom6_cgrid_tension_x", "args": ["u"] } },
+        { "lhs": "dvdy", "rhs": { "op": "mom6_cgrid_tension_y", "args": ["v"] } },
+        { "lhs": "sh_xx", "rhs": { "op": "-", "args": ["dudx", "dvdy"] } },
+        { "lhs": "dudx_s", "rhs": { "op": "mom6_cgrid_tension_x", "args": ["us"] } },
+        { "lhs": "dvdy_s", "rhs": { "op": "mom6_cgrid_tension_y", "args": ["vs"] } },
+        { "lhs": "sh_xx_s", "rhs": { "op": "-", "args": ["dudx_s", "dvdy_s"] } },
+        { "lhs": "dvdx", "rhs": { "op": "mom6_cgrid_shear_x", "args": ["v"] } },
+        { "lhs": "dudy", "rhs": { "op": "mom6_cgrid_shear_y", "args": ["u"] } },
+        {
+          "lhs": "sh_xy",
+          "rhs": {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["mask2dBu", "dvdx", "dudy"],
+            "ranges": { "i": [1, "N_I"], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["mask2dBu", "i", "j"] },
+                { "op": "+", "args": [{ "op": "index", "args": ["dvdx", "i", "j", "k"] }, { "op": "index", "args": ["dudy", "i", "j", "k"] }] }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "vort_xy",
+          "rhs": {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["mask2dBu", "dvdx", "dudy"],
+            "ranges": { "i": [1, "N_I"], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["mask2dBu", "i", "j"] },
+                { "op": "-", "args": [{ "op": "index", "args": ["dvdx", "i", "j", "k"] }, { "op": "index", "args": ["dudy", "i", "j", "k"] }] }
+              ]
+            }
+          }
+        },
+        { "lhs": "dvdx_s", "rhs": { "op": "mom6_cgrid_shear_x", "args": ["vs"] } },
+        { "lhs": "dudy_s", "rhs": { "op": "mom6_cgrid_shear_y", "args": ["us"] } },
+        {
+          "lhs": "sh_xy_s",
+          "rhs": {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["mask2dBu", "dvdx_s", "dudy_s"],
+            "ranges": { "i": [1, "N_I"], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["mask2dBu", "i", "j"] },
+                { "op": "+", "args": [{ "op": "index", "args": ["dvdx_s", "i", "j", "k"] }, { "op": "index", "args": ["dudy_s", "i", "j", "k"] }] }
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "vort_xy_s",
+          "rhs": {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["mask2dBu", "dvdx_s", "dudy_s"],
+            "ranges": { "i": [1, "N_I"], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "*",
+              "args": [
+                { "op": "index", "args": ["mask2dBu", "i", "j"] },
+                { "op": "-", "args": [{ "op": "index", "args": ["dvdx_s", "i", "j", "k"] }, { "op": "index", "args": ["dudy_s", "i", "j", "k"] }] }
+              ]
+            }
+          }
+        },
+        { "lhs": "Del2u", "rhs": { "op": "mom6_cgrid_laplacian_u", "args": ["sh_xy", "sh_xx"] } },
+        { "lhs": "Del2v", "rhs": { "op": "mom6_cgrid_laplacian_v", "args": ["sh_xy", "sh_xx"] } },
+        { "lhs": "vort_xy_dx", "rhs": { "op": "mom6_cgrid_vort_grad_x", "args": ["vort_xy"] } },
+        { "lhs": "vort_xy_dy", "rhs": { "op": "mom6_cgrid_vort_grad_y", "args": ["vort_xy"] } },
+        { "lhs": "Del2vort_q", "rhs": { "op": "mom6_cgrid_del2vort", "args": ["vort_xy_dx", "vort_xy_dy"] } },
+        { "lhs": "Del2vort_h", "rhs": { "op": "mom6_cgrid_corner_avg_h", "args": ["Del2vort_q"] } },
+        { "lhs": "vert_vort_mag", "rhs": { "op": "mom6_cgrid_grad_vort_mag", "args": ["vort_xy_dx", "vort_xy_dy"] } },
+        { "lhs": "hq", "rhs": { "op": "mom6_cgrid_hq", "args": ["h_u", "h_v"] } },
+        { "lhs": "hrat_min_h", "rhs": { "op": "mom6_cgrid_hrat_min_h", "args": ["h_u", "h_v"] } },
+        { "lhs": "hrat_min_q", "rhs": { "op": "mom6_cgrid_hrat_min_q", "args": ["h_u", "h_v"] } },
+        { "lhs": "Ah_q", "rhs": { "op": "mom6_cgrid_corner_avg_q", "args": ["Ah_h"] } },
+        {
+          "lhs": "str_xx",
+          "rhs": {
+            "op": "*",
+            "args": [
+              {
+                "op": "+",
+                "args": [
+                  { "op": "-", "args": [{ "op": "*", "args": ["Kh_h", "sh_xx"] }] },
+                  {
+                    "op": "*",
+                    "args": [
+                      "Ah_h",
+                      {
+                        "op": "-",
+                        "args": [
+                          { "op": "mom6_cgrid_tension_x", "args": ["Del2u"] },
+                          { "op": "mom6_cgrid_tension_y", "args": ["Del2v"] }
+                        ]
+                      }
+                    ]
+                  },
+                  { "op": "-", "args": [{ "op": "*", "args": ["BS_coeff_h", "sh_xx_s"] }] }
+                ]
+              },
+              { "op": "*", "args": ["h", "reduction_xx"] }
+            ]
+          }
+        },
+        { "lhs": "diffu", "rhs": { "op": "mom6_cgrid_div_stress_u", "args": ["str_xy", "str_xx"] } },
+        { "lhs": "diffv", "rhs": { "op": "mom6_cgrid_div_stress_v", "args": ["str_xy", "str_xx"] } },
+        { "lhs": "vort_xy_h", "rhs": { "op": "mom6_cgrid_corner_avg_h", "args": ["vort_xy"] } },
+        {
+          "lhs": "str_xx_lap",
+          "rhs": {
+            "op": "*",
+            "args": [
+              { "op": "-", "args": [{ "op": "*", "args": ["Kh_h", "sh_xx"] }] },
+              { "op": "*", "args": ["h", "reduction_xx"] }
+            ]
+          }
+        },
+        { "lhs": "diffu_lap", "rhs": { "op": "mom6_cgrid_div_stress_u", "args": ["str_xy", "str_xx_lap"] } },
+        { "lhs": "diffv_lap", "rhs": { "op": "mom6_cgrid_div_stress_v", "args": ["str_xy", "str_xx_lap"] } }
+      ],
+      "tests": [
+        {
+          "id": "horvisc_numeric",
+          "description": "Instantaneous numeric pin (time span 0 to 0, rel 1e-12) of the horizontal-viscosity rule chain on the 5x5x1 basin. STATE: u(i,j) = 0.1*sin(1.3i + 0.7j) and v(i,j) = 0.08*cos(0.9i − 1.1j) rounded to 3 decimals (us/vs their own smooth sinusoids), 0 on the east/north wall faces; h = 100 + 7i − 3j m with a 5 m bump at (3,3); Ah_h = 1e12 + (10i + 5j)e9 m^4/s, str_xy = (5i + 2j)e5 m^3/s^2, 0 on the east/north wall q-points; cell widths dxT by i = (10, 11, 9, 12, 10) km and dyT by j = (10, 9.5, 10.5, 11, 9) km with the face-centred dxCu/dyCv spacings, and the curvature/area metrics derived from them. The asserted points cover the interior and the cells, faces and q-points next to or on all four walls, with the corners where the law differs there. EXPECTED VALUES come from an independent evaluation of the MOM_hor_visc.F90 formulas on the basin padded with land (see the problem description).",
+          "time_span": { "start": 0.0, "end": 0.0 },
+          "parameter_overrides": {
+ "u": [
+  [
+   [
+    0.091
+   ],
+   [
+    0.043
+   ],
+   [
+    -0.026
+   ],
+   [
+    -0.082
+   ],
+   [
+    -0.1
+   ]
+  ],
+  [
+   [
+    -0.016
+   ],
+   [
+    -0.076
+   ],
+   [
+    -0.1
+   ],
+   [
+    -0.077
+   ],
+   [
+    -0.018
+   ]
+  ],
+  [
+   [
+    -0.099
+   ],
+   [
+    -0.083
+   ],
+   [
+    -0.028
+   ],
+   [
+    0.04
+   ],
+   [
+    0.09
+   ]
+  ],
+  [
+   [
+    -0.037
+   ],
+   [
+    0.031
+   ],
+   [
+    0.085
+   ],
+   [
+    0.099
+   ],
+   [
+    0.066
+   ]
+  ],
+  [
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ]
+  ]
+ ],
+ "v": [
+  [
+   [
+    0.078
+   ],
+   [
+    0.021
+   ],
+   [
+    -0.059
+   ],
+   [
+    -0.075
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    0.061
+   ],
+   [
+    0.074
+   ],
+   [
+    0.006
+   ],
+   [
+    -0.069
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    -0.002
+   ],
+   [
+    0.07
+   ],
+   [
+    0.066
+   ],
+   [
+    -0.01
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    -0.064
+   ],
+   [
+    0.014
+   ],
+   [
+    0.076
+   ],
+   [
+    0.056
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    -0.077
+   ],
+   [
+    -0.053
+   ],
+   [
+    0.029
+   ],
+   [
+    0.08
+   ],
+   [
+    0.0
+   ]
+  ]
+ ],
+ "us": [
+  [
+   [
+    -0.001
+   ],
+   [
+    -0.025
+   ],
+   [
+    -0.043
+   ],
+   [
+    -0.05
+   ],
+   [
+    -0.045
+   ]
+  ],
+  [
+   [
+    -0.045
+   ],
+   [
+    -0.05
+   ],
+   [
+    -0.042
+   ],
+   [
+    -0.025
+   ],
+   [
+    -0.001
+   ]
+  ],
+  [
+   [
+    -0.04
+   ],
+   [
+    -0.02
+   ],
+   [
+    0.004
+   ],
+   [
+    0.028
+   ],
+   [
+    0.044
+   ]
+  ],
+  [
+   [
+    0.009
+   ],
+   [
+    0.032
+   ],
+   [
+    0.046
+   ],
+   [
+    0.05
+   ],
+   [
+    0.041
+   ]
+  ],
+  [
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ]
+  ]
+ ],
+ "vs": [
+  [
+   [
+    -0.012
+   ],
+   [
+    -0.053
+   ],
+   [
+    -0.055
+   ],
+   [
+    -0.014
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    0.029
+   ],
+   [
+    -0.023
+   ],
+   [
+    -0.058
+   ],
+   [
+    -0.049
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    0.056
+   ],
+   [
+    0.018
+   ],
+   [
+    -0.034
+   ],
+   [
+    -0.06
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    0.057
+   ],
+   [
+    0.05
+   ],
+   [
+    0.006
+   ],
+   [
+    -0.043
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    0.031
+   ],
+   [
+    0.059
+   ],
+   [
+    0.043
+   ],
+   [
+    -0.006
+   ],
+   [
+    0.0
+   ]
+  ]
+ ],
+ "h": [
+  [
+   [
+    104.0
+   ],
+   [
+    101.0
+   ],
+   [
+    98.0
+   ],
+   [
+    95.0
+   ],
+   [
+    92.0
+   ]
+  ],
+  [
+   [
+    111.0
+   ],
+   [
+    108.0
+   ],
+   [
+    105.0
+   ],
+   [
+    102.0
+   ],
+   [
+    99.0
+   ]
+  ],
+  [
+   [
+    118.0
+   ],
+   [
+    115.0
+   ],
+   [
+    117.0
+   ],
+   [
+    109.0
+   ],
+   [
+    106.0
+   ]
+  ],
+  [
+   [
+    125.0
+   ],
+   [
+    122.0
+   ],
+   [
+    119.0
+   ],
+   [
+    116.0
+   ],
+   [
+    113.0
+   ]
+  ],
+  [
+   [
+    132.0
+   ],
+   [
+    129.0
+   ],
+   [
+    126.0
+   ],
+   [
+    123.0
+   ],
+   [
+    120.0
+   ]
+  ]
+ ],
+ "Ah_h": [
+  [
+   [
+    1015000000000.0
+   ],
+   [
+    1020000000000.0
+   ],
+   [
+    1025000000000.0
+   ],
+   [
+    1030000000000.0
+   ],
+   [
+    1035000000000.0
+   ]
+  ],
+  [
+   [
+    1025000000000.0
+   ],
+   [
+    1030000000000.0
+   ],
+   [
+    1035000000000.0
+   ],
+   [
+    1040000000000.0
+   ],
+   [
+    1045000000000.0
+   ]
+  ],
+  [
+   [
+    1035000000000.0
+   ],
+   [
+    1040000000000.0
+   ],
+   [
+    1045000000000.0
+   ],
+   [
+    1050000000000.0
+   ],
+   [
+    1055000000000.0
+   ]
+  ],
+  [
+   [
+    1045000000000.0
+   ],
+   [
+    1050000000000.0
+   ],
+   [
+    1055000000000.0
+   ],
+   [
+    1060000000000.0
+   ],
+   [
+    1065000000000.0
+   ]
+  ],
+  [
+   [
+    1055000000000.0
+   ],
+   [
+    1060000000000.0
+   ],
+   [
+    1065000000000.0
+   ],
+   [
+    1070000000000.0
+   ],
+   [
+    1075000000000.0
+   ]
+  ]
+ ],
+ "str_xy": [
+  [
+   [
+    700000.0
+   ],
+   [
+    900000.0
+   ],
+   [
+    1100000.0
+   ],
+   [
+    1300000.0
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    1200000.0
+   ],
+   [
+    1400000.0
+   ],
+   [
+    1600000.0
+   ],
+   [
+    1800000.0
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    1700000.0
+   ],
+   [
+    1900000.0
+   ],
+   [
+    2100000.0
+   ],
+   [
+    2300000.0
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    2200000.0
+   ],
+   [
+    2400000.0
+   ],
+   [
+    2600000.0
+   ],
+   [
+    2800000.0
+   ],
+   [
+    0.0
+   ]
+  ],
+  [
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ],
+   [
+    0.0
+   ]
+  ]
+ ],
+ "Kh_h": 2000.0,
+ "BS_coeff_h": 300000.0,
+ "reduction_xx": 1.0,
+ "h_neglect": 1e-10,
+ "h_neglect3": 1e-30,
+ "mask2dT": [
+  [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ ],
+ "IdxCu": [
+  [
+   9.523809523809524e-05,
+   9.523809523809524e-05,
+   9.523809523809524e-05,
+   9.523809523809524e-05,
+   9.523809523809524e-05
+  ],
+  [
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001
+  ],
+  [
+   9.523809523809524e-05,
+   9.523809523809524e-05,
+   9.523809523809524e-05,
+   9.523809523809524e-05,
+   9.523809523809524e-05
+  ],
+  [
+   9.09090909090909e-05,
+   9.09090909090909e-05,
+   9.09090909090909e-05,
+   9.09090909090909e-05,
+   9.09090909090909e-05
+  ],
+  [
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001
+  ]
+ ],
+ "IdyCu": [
+  [
+   0.0001,
+   0.00010526315789473685,
+   9.523809523809524e-05,
+   9.09090909090909e-05,
+   0.00011111111111111112
+  ],
+  [
+   0.0001,
+   0.00010526315789473685,
+   9.523809523809524e-05,
+   9.09090909090909e-05,
+   0.00011111111111111112
+  ],
+  [
+   0.0001,
+   0.00010526315789473685,
+   9.523809523809524e-05,
+   9.09090909090909e-05,
+   0.00011111111111111112
+  ],
+  [
+   0.0001,
+   0.00010526315789473685,
+   9.523809523809524e-05,
+   9.09090909090909e-05,
+   0.00011111111111111112
+  ],
+  [
+   0.0001,
+   0.00010526315789473685,
+   9.523809523809524e-05,
+   9.09090909090909e-05,
+   0.00011111111111111112
+  ]
+ ],
+ "IdxCv": [
+  [
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001
+  ],
+  [
+   9.09090909090909e-05,
+   9.09090909090909e-05,
+   9.09090909090909e-05,
+   9.09090909090909e-05,
+   9.09090909090909e-05
+  ],
+  [
+   0.00011111111111111112,
+   0.00011111111111111112,
+   0.00011111111111111112,
+   0.00011111111111111112,
+   0.00011111111111111112
+  ],
+  [
+   8.333333333333333e-05,
+   8.333333333333333e-05,
+   8.333333333333333e-05,
+   8.333333333333333e-05,
+   8.333333333333333e-05
+  ],
+  [
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001,
+   0.0001
+  ]
+ ],
+ "IdyCv": [
+  [
+   0.00010256410256410256,
+   0.0001,
+   9.302325581395348e-05,
+   0.0001,
+   0.00011111111111111112
+  ],
+  [
+   0.00010256410256410256,
+   0.0001,
+   9.302325581395348e-05,
+   0.0001,
+   0.00011111111111111112
+  ],
+  [
+   0.00010256410256410256,
+   0.0001,
+   9.302325581395348e-05,
+   0.0001,
+   0.00011111111111111112
+  ],
+  [
+   0.00010256410256410256,
+   0.0001,
+   9.302325581395348e-05,
+   0.0001,
+   0.00011111111111111112
+  ],
+  [
+   0.00010256410256410256,
+   0.0001,
+   9.302325581395348e-05,
+   0.0001,
+   0.00011111111111111112
+  ]
+ ],
+ "DY_dxT": [
+  [
+   1.0,
+   0.95,
+   1.05,
+   1.1,
+   0.9
+  ],
+  [
+   0.9090909090909091,
+   0.8636363636363636,
+   0.9545454545454546,
+   1.0,
+   0.8181818181818182
+  ],
+  [
+   1.1111111111111112,
+   1.0555555555555556,
+   1.1666666666666667,
+   1.2222222222222223,
+   1.0
+  ],
+  [
+   0.8333333333333334,
+   0.7916666666666666,
+   0.875,
+   0.9166666666666666,
+   0.75
+  ],
+  [
+   1.0,
+   0.95,
+   1.05,
+   1.1,
+   0.9
+  ]
+ ],
+ "DX_dyT": [
+  [
+   1.0,
+   1.0526315789473684,
+   0.9523809523809523,
+   0.9090909090909091,
+   1.1111111111111112
+  ],
+  [
+   1.1,
+   1.1578947368421053,
+   1.0476190476190477,
+   1.0,
+   1.2222222222222223
+  ],
+  [
+   0.9,
+   0.9473684210526315,
+   0.8571428571428571,
+   0.8181818181818182,
+   1.0
+  ],
+  [
+   1.2,
+   1.263157894736842,
+   1.1428571428571428,
+   1.0909090909090908,
+   1.3333333333333333
+  ],
+  [
+   1.0,
+   1.0526315789473684,
+   0.9523809523809523,
+   0.9090909090909091,
+   1.1111111111111112
+  ]
+ ],
+ "DY_dxBu": [
+  [
+   0.9285714285714286,
+   0.9523809523809523,
+   1.0238095238095237,
+   0.9523809523809523,
+   0.8571428571428571
+  ],
+  [
+   0.975,
+   1.0,
+   1.075,
+   1.0,
+   0.9
+  ],
+  [
+   0.9285714285714286,
+   0.9523809523809523,
+   1.0238095238095237,
+   0.9523809523809523,
+   0.8571428571428571
+  ],
+  [
+   0.8863636363636364,
+   0.9090909090909091,
+   0.9772727272727273,
+   0.9090909090909091,
+   0.8181818181818182
+  ],
+  [
+   0.975,
+   1.0,
+   1.075,
+   1.0,
+   0.9
+  ]
+ ],
+ "DX_dyBu": [
+  [
+   1.0769230769230769,
+   1.05,
+   0.9767441860465116,
+   1.05,
+   1.1666666666666667
+  ],
+  [
+   1.0256410256410255,
+   1.0,
+   0.9302325581395349,
+   1.0,
+   1.1111111111111112
+  ],
+  [
+   1.0769230769230769,
+   1.05,
+   0.9767441860465116,
+   1.05,
+   1.1666666666666667
+  ],
+  [
+   1.1282051282051282,
+   1.1,
+   1.0232558139534884,
+   1.1,
+   1.2222222222222223
+  ],
+  [
+   1.0256410256410255,
+   1.0,
+   0.9302325581395349,
+   1.0,
+   1.1111111111111112
+  ]
+ ],
+ "Idx2dyCu": [
+  [
+   9.070294784580499e-13,
+   9.547678720611052e-13,
+   8.63837598531476e-13,
+   8.245722531436817e-13,
+   1.0078105316200555e-12
+  ],
+  [
+   1e-12,
+   1.0526315789473685e-12,
+   9.523809523809523e-13,
+   9.090909090909091e-13,
+   1.1111111111111112e-12
+  ],
+  [
+   9.070294784580499e-13,
+   9.547678720611052e-13,
+   8.63837598531476e-13,
+   8.245722531436817e-13,
+   1.0078105316200555e-12
+  ],
+  [
+   8.264462809917355e-13,
+   8.699434536755111e-13,
+   7.870916961826053e-13,
+   7.513148009015778e-13,
+   9.18273645546373e-13
+  ],
+  [
+   1e-12,
+   1.0526315789473685e-12,
+   9.523809523809523e-13,
+   9.090909090909091e-13,
+   1.1111111111111112e-12
+  ]
+ ],
+ "Idxdy2u": [
+  [
+   9.523809523809523e-13,
+   1.0552697533306951e-12,
+   8.63837598531476e-13,
+   7.870916961826053e-13,
+   1.1757789535567313e-12
+  ],
+  [
+   1e-12,
+   1.1080332409972299e-12,
+   9.070294784580499e-13,
+   8.264462809917355e-13,
+   1.234567901234568e-12
+  ],
+  [
+   9.523809523809523e-13,
+   1.0552697533306951e-12,
+   8.63837598531476e-13,
+   7.870916961826053e-13,
+   1.1757789535567313e-12
+  ],
+  [
+   9.090909090909091e-13,
+   1.007302946361118e-12,
+   8.245722531436817e-13,
+   7.513148009015778e-13,
+   1.122334455667789e-12
+  ],
+  [
+   1e-12,
+   1.1080332409972299e-12,
+   9.070294784580499e-13,
+   8.264462809917355e-13,
+   1.234567901234568e-12
+  ]
+ ],
+ "Idxdy2v": [
+  [
+   1.051939513477975e-12,
+   1e-12,
+   8.653326122228231e-13,
+   1e-12,
+   1.234567901234568e-12
+  ],
+  [
+   9.56308648616341e-13,
+   9.090909090909091e-13,
+   7.866660111116575e-13,
+   9.090909090909091e-13,
+   1.122334455667789e-12
+  ],
+  [
+   1.1688216816421945e-12,
+   1.1111111111111112e-12,
+   9.614806802475813e-13,
+   1.1111111111111112e-12,
+   1.3717421124828531e-12
+  ],
+  [
+   8.766162612316459e-13,
+   8.333333333333333e-13,
+   7.211105101856859e-13,
+   8.333333333333333e-13,
+   1.02880658436214e-12
+  ],
+  [
+   1.051939513477975e-12,
+   1e-12,
+   8.653326122228231e-13,
+   1e-12,
+   1.234567901234568e-12
+  ]
+ ],
+ "Idx2dyCv": [
+  [
+   1.0256410256410256e-12,
+   1e-12,
+   9.302325581395348e-13,
+   1e-12,
+   1.1111111111111112e-12
+  ],
+  [
+   8.476372112735749e-13,
+   8.264462809917355e-13,
+   7.687872381318471e-13,
+   8.264462809917355e-13,
+   9.18273645546373e-13
+  ],
+  [
+   1.2662234884457106e-12,
+   1.234567901234568e-12,
+   1.1484352569623887e-12,
+   1.234567901234568e-12,
+   1.3717421124828531e-12
+  ],
+  [
+   7.122507122507122e-13,
+   6.944444444444444e-13,
+   6.459948320413437e-13,
+   6.944444444444444e-13,
+   7.716049382716049e-13
+  ],
+  [
+   1.0256410256410256e-12,
+   1e-12,
+   9.302325581395348e-13,
+   1e-12,
+   1.1111111111111112e-12
+  ]
+ ],
+ "dx2h": [
+  [
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0
+  ],
+  [
+   121000000.0,
+   121000000.0,
+   121000000.0,
+   121000000.0,
+   121000000.0
+  ],
+  [
+   81000000.0,
+   81000000.0,
+   81000000.0,
+   81000000.0,
+   81000000.0
+  ],
+  [
+   144000000.0,
+   144000000.0,
+   144000000.0,
+   144000000.0,
+   144000000.0
+  ],
+  [
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0
+  ]
+ ],
+ "dy2h": [
+  [
+   100000000.0,
+   90250000.0,
+   110250000.0,
+   121000000.0,
+   81000000.0
+  ],
+  [
+   100000000.0,
+   90250000.0,
+   110250000.0,
+   121000000.0,
+   81000000.0
+  ],
+  [
+   100000000.0,
+   90250000.0,
+   110250000.0,
+   121000000.0,
+   81000000.0
+  ],
+  [
+   100000000.0,
+   90250000.0,
+   110250000.0,
+   121000000.0,
+   81000000.0
+  ],
+  [
+   100000000.0,
+   90250000.0,
+   110250000.0,
+   121000000.0,
+   81000000.0
+  ]
+ ],
+ "dx2q": [
+  [
+   110250000.0,
+   110250000.0,
+   110250000.0,
+   110250000.0,
+   110250000.0
+  ],
+  [
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0
+  ],
+  [
+   110250000.0,
+   110250000.0,
+   110250000.0,
+   110250000.0,
+   110250000.0
+  ],
+  [
+   121000000.0,
+   121000000.0,
+   121000000.0,
+   121000000.0,
+   121000000.0
+  ],
+  [
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0,
+   100000000.0
+  ]
+ ],
+ "dy2q": [
+  [
+   95062500.0,
+   100000000.0,
+   115562500.0,
+   100000000.0,
+   81000000.0
+  ],
+  [
+   95062500.0,
+   100000000.0,
+   115562500.0,
+   100000000.0,
+   81000000.0
+  ],
+  [
+   95062500.0,
+   100000000.0,
+   115562500.0,
+   100000000.0,
+   81000000.0
+  ],
+  [
+   95062500.0,
+   100000000.0,
+   115562500.0,
+   100000000.0,
+   81000000.0
+  ],
+  [
+   95062500.0,
+   100000000.0,
+   115562500.0,
+   100000000.0,
+   81000000.0
+  ]
+ ],
+ "IareaCu": [
+  [
+   9.523809523809524e-09,
+   1.0025062656641603e-08,
+   9.070294784580499e-09,
+   8.658008658008658e-09,
+   1.0582010582010582e-08
+  ],
+  [
+   1e-08,
+   1.0526315789473684e-08,
+   9.523809523809524e-09,
+   9.09090909090909e-09,
+   1.1111111111111112e-08
+  ],
+  [
+   9.523809523809524e-09,
+   1.0025062656641603e-08,
+   9.070294784580499e-09,
+   8.658008658008658e-09,
+   1.0582010582010582e-08
+  ],
+  [
+   9.09090909090909e-09,
+   9.569377990430621e-09,
+   8.658008658008658e-09,
+   8.264462809917355e-09,
+   1.01010101010101e-08
+  ],
+  [
+   1e-08,
+   1.0526315789473684e-08,
+   9.523809523809524e-09,
+   9.09090909090909e-09,
+   1.1111111111111112e-08
+  ]
+ ],
+ "IareaCv": [
+  [
+   1.0256410256410256e-08,
+   1e-08,
+   9.302325581395349e-09,
+   1e-08,
+   1.1111111111111112e-08
+  ],
+  [
+   9.324009324009324e-09,
+   9.09090909090909e-09,
+   8.456659619450317e-09,
+   9.09090909090909e-09,
+   1.01010101010101e-08
+  ],
+  [
+   1.1396011396011397e-08,
+   1.1111111111111112e-08,
+   1.0335917312661499e-08,
+   1.1111111111111112e-08,
+   1.234567901234568e-08
+  ],
+  [
+   8.547008547008547e-09,
+   8.333333333333334e-09,
+   7.751937984496125e-09,
+   8.333333333333334e-09,
+   9.259259259259259e-09
+  ],
+  [
+   1.0256410256410256e-08,
+   1e-08,
+   9.302325581395349e-09,
+   1e-08,
+   1.1111111111111112e-08
+  ]
+ ]
+},
+          "assertions": [
+ {
+  "variable": "dudx",
+  "time": 0.0,
+  "expected": 8.000000000000001e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "dudx",
+  "time": 0.0,
+  "expected": 9.5e-06,
+  "coords": {
+   "i": 4,
+   "j": 2,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "dvdy",
+  "time": 0.0,
+  "expected": -3.8095238095238154e-07,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "sh_xx",
+  "time": 0.0,
+  "expected": 8.380952380952382e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "sh_xx_s",
+  "time": 0.0,
+  "expected": 1.0063492063492064e-05,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "dvdx",
+  "time": 0.0,
+  "expected": 9.523809523809522e-07,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "dvdx",
+  "time": 0.0,
+  "expected": 5.900000000000001e-06,
+  "coords": {
+   "i": 2,
+   "j": 4,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "dudy",
+  "time": 0.0,
+  "expected": 6.3255813953488365e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "sh_xy",
+  "time": 0.0,
+  "expected": 7.277962347729789e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "vort_xy",
+  "time": 0.0,
+  "expected": -5.373200442967884e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "sh_xy_s",
+  "time": 0.0,
+  "expected": 6.042081949058693e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "vort_xy_s",
+  "time": 0.0,
+  "expected": 1.5769656699889251e-06,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Del2u",
+  "time": 0.0,
+  "expected": 1.9050639283197426e-09,
+  "coords": {
+   "i": 2,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Del2u",
+  "time": 0.0,
+  "expected": -8.90348669418437e-10,
+  "coords": {
+   "i": 3,
+   "j": 4,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Del2v",
+  "time": 0.0,
+  "expected": -1.168115261138517e-09,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Del2v",
+  "time": 0.0,
+  "expected": -2.937077542340704e-10,
+  "coords": {
+   "i": 4,
+   "j": 2,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "vort_xy_dx",
+  "time": 0.0,
+  "expected": -9.003347370694308e-10,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "vort_xy_dy",
+  "time": 0.0,
+  "expected": 5.925725617450876e-10,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Del2vort_q",
+  "time": 0.0,
+  "expected": -2.949643419371022e-14,
+  "coords": {
+   "i": 2,
+   "j": 2,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Del2vort_h",
+  "time": 0.0,
+  "expected": 5.751050523362665e-14,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "vert_vort_mag",
+  "time": 0.0,
+  "expected": 1.1559435787678951e-09,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "h_u",
+  "time": 0.0,
+  "expected": 118.0,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "h_v",
+  "time": 0.0,
+  "expected": 113.0,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "hq",
+  "time": 0.0,
+  "expected": 115.19522674454346,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "hrat_min_h",
+  "time": 0.0,
+  "expected": 0.9487179487171379,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "hrat_min_q",
+  "time": 0.0,
+  "expected": 0.976602965063665,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Ah_q",
+  "time": 0.0,
+  "expected": 1052500000000.0,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "Ah_q",
+  "time": 0.0,
+  "expected": 1067500000000.0,
+  "coords": {
+   "i": 4,
+   "j": 4,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "str_xx",
+  "time": 0.0,
+  "expected": -380.2186263513158,
+  "coords": {
+   "i": 3,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "diffu",
+  "time": 0.0,
+  "expected": -0.17134721207011103,
+  "coords": {
+   "i": 2,
+   "j": 3,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ {
+  "variable": "diffv",
+  "time": 0.0,
+  "expected": -0.47906209276183553,
+  "coords": {
+   "i": 3,
+   "j": 2,
+   "k": 1
+  },
+  "tolerance": {
+   "rel": 1e-12,
+   "abs": 0.0
+  }
+ },
+ { "variable": "dudx", "time": 0.0, "expected": -2.6e-06, "coords": { "i": 1, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dudx", "time": 0.0, "expected": 9.100000000000001e-06, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dudx", "time": 0.0, "expected": -8.500000000000002e-06, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dvdy", "time": 0.0, "expected": -2.0000000000000002e-07, "coords": { "i": 3, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dvdy", "time": 0.0, "expected": 7.8e-06, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dvdy", "time": 0.0, "expected": 1.1111111111111112e-06, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "sh_xx", "time": 0.0, "expected": 1.300000000000001e-06, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dvdx", "time": 0.0, "expected": -2.9e-06, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "dudy", "time": 0.0, "expected": -1e-05, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "sh_xy", "time": 0.0, "expected": 0.0, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "sh_xy", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2u", "time": 0.0, "expected": -5.648795648795649e-10, "coords": { "i": 2, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2u", "time": 0.0, "expected": 1.6309523809523811e-09, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2u", "time": 0.0, "expected": -1.14e-09, "coords": { "i": 5, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2u", "time": 0.0, "expected": -2.010101010101014e-10, "coords": { "i": 2, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2v", "time": 0.0, "expected": 3.428571428571427e-10, "coords": { "i": 1, "j": 2, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2v", "time": 0.0, "expected": 1.2098765432098765e-09, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2v", "time": 0.0, "expected": -2.0370370370370377e-09, "coords": { "i": 1, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2v", "time": 0.0, "expected": 1.137411711095922e-09, "coords": { "i": 5, "j": 2, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_dx", "time": 0.0, "expected": 1.1115430299103768e-09, "coords": { "i": 1, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_dx", "time": 0.0, "expected": 5.707792207792208e-10, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_dy", "time": 0.0, "expected": -9.029147490685953e-10, "coords": { "i": 3, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_dy", "time": 0.0, "expected": -1.6666666666666697e-10, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_h", "time": 0.0, "expected": -2.586517165005537e-06, "coords": { "i": 3, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_h", "time": 0.0, "expected": 5.836849390919158e-06, "coords": { "i": 1, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_h", "time": 0.0, "expected": -1.922985347985348e-06, "coords": { "i": 3, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_h", "time": 0.0, "expected": 8.260073260073258e-07, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_h", "time": 0.0, "expected": -4.2664904862579285e-06, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vort_xy_h", "time": 0.0, "expected": 3.21428571428572e-07, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2vort_q", "time": 0.0, "expected": -2.464256240305329e-13, "coords": { "i": 4, "j": 4, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2vort_q", "time": 0.0, "expected": -5.707792207792207e-14, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2vort_q", "time": 0.0, "expected": 2.160493827160498e-14, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2vort_h", "time": 0.0, "expected": 3.1152214968502877e-14, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2vort_h", "time": 0.0, "expected": 3.756194354523761e-15, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "Del2vort_h", "time": 0.0, "expected": -3.0191967004810374e-14, "coords": { "i": 5, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vert_vort_mag", "time": 0.0, "expected": 1.1549595983218038e-09, "coords": { "i": 1, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vert_vort_mag", "time": 0.0, "expected": 5.727495243702686e-10, "coords": { "i": 3, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vert_vort_mag", "time": 0.0, "expected": 2.349120810983318e-10, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vert_vort_mag", "time": 0.0, "expected": 9.252180578761537e-10, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "vert_vort_mag", "time": 0.0, "expected": 1.0021141259196133e-10, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hq", "time": 0.0, "expected": 0.0, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hq", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_h", "time": 0.0, "expected": 0.9846938775500156, "coords": { "i": 1, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_h", "time": 0.0, "expected": 0.9703389830500251, "coords": { "i": 3, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_h", "time": 0.0, "expected": 0.9855769230759754, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_h", "time": 0.0, "expected": 0.9722222222214506, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_h", "time": 0.0, "expected": 0.9669811320745595, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_q", "time": 0.0, "expected": 0.0, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "hrat_min_q", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "str_xx", "time": 0.0, "expected": 182.21722955062074, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "str_xx", "time": 0.0, "expected": 25.183406089109805, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "str_xx_lap", "time": 0.0, "expected": -0.2704000000000002, "coords": { "i": 1, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "str_xx_lap", "time": 0.0, "expected": -0.5493333333333336, "coords": { "i": 5, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffu_lap", "time": 0.0, "expected": -1.04803372540511, "coords": { "i": 2, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffu_lap", "time": 0.0, "expected": -0.18766224392250433, "coords": { "i": 1, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffu_lap", "time": 0.0, "expected": -0.15549443811278055, "coords": { "i": 4, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffu_lap", "time": 0.0, "expected": 1.9512218053097494, "coords": { "i": 2, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffu_lap", "time": 0.0, "expected": 0.0, "coords": { "i": 5, "j": 3, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffv_lap", "time": 0.0, "expected": -0.9045215106858582, "coords": { "i": 1, "j": 2, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffv_lap", "time": 0.0, "expected": -0.47687190391888423, "coords": { "i": 3, "j": 1, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffv_lap", "time": 0.0, "expected": -0.5167939756443396, "coords": { "i": 3, "j": 4, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffv_lap", "time": 0.0, "expected": 1.8823550262028579, "coords": { "i": 5, "j": 2, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } },
+ { "variable": "diffv_lap", "time": 0.0, "expected": 0.0, "coords": { "i": 3, "j": 5, "k": 1 }, "tolerance": { "rel": 1e-12, "abs": 0.0 } }
+]
+        }
+      ]
+    }
+  }
+}

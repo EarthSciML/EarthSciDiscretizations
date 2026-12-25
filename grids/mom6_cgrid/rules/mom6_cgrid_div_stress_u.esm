@@ -1,0 +1,78 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_div_stress_u",
+    "description": "The u-point divergence of the horizontal-viscosity stress on the mom6_cgrid: div_stress_u(X, Y)(i,j,k) = ((IdxCu(i,j)*(dx2q(i,j-1)*X(i,j-1,k) - dx2q(i,j)*X(i,j,k)) + IdyCu(i,j)*(dy2h(i,j)*Y(i,j,k) - dy2h(i+1,j)*Y(i+1,j,k)))*IareaCu(i,j))/(h_u(i,j,k) + h_neglect) with X = str_xy the q-point shearing stress and Y = str_xx the h-point tension stress [i,j,k] (the diffu = ((IdxCu*(dx2q*str_xy(I,j-1) - dx2q*str_xy(I,j)) + IdyCu*(dy2h*str_xx(i,J) - dy2h*str_xx(i+1,J)))*IareaCu)/(h_u + h_neglect) of MOM_hor_visc.F90 horizontal_viscosity :1795-1804, the zonal momentum tendency of the horizontal viscosity). The q-point stress differences across the u-cell (the south q-point minus the north q-point, and the cell minus the east cell, weighted by the u-cell reciprocal lengths), integrated over the u-cell area and divided by the face thickness floored by the h_neglect scalar, so the divergence lives on the east faces. CLOSED WALLS: the faces j = 1 are ordinary ocean faces whose south q-point lies on the south wall, where str_xy is 0 in MOM6 (multiplied by mask2dBu, free slip), so the j = 1 region drops only the X(i,0) term and keeps the rest of the stress divergence. The north-wall q-points are stored and must carry the masked 0. The i = N_I faces are the east wall itself: they are 0 here because MOM6 multiplies the velocity update by mask2dCu, which is 0 on a wall face, so no viscous acceleration acts there. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_div_stress_u(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and the metrics/h_u/h_neglect are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:div", "order:2", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, diffu at :1795-1804; the u-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" },
+    { "ref": "../stencils/mom6_stress_accel.esm" }
+  ],
+  "operators": {
+    "mom6_cgrid_div_stress_u": {
+      "params": ["X", "Y"],
+      "match": { "op": "mom6_cgrid_div_stress_u", "args": ["X", "Y"] },
+      "where": { "X": { "shape": ["i", "j", "k"] }, "Y": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, { "op": "-", "args": ["N_I", 1] }], [2, "N_J"], [1, "N_K"]],
+          [["N_I", "N_I"], [1, "N_J"], [1, "N_K"]],
+          [[1, { "op": "-", "args": ["N_I", 1] }], [1, 1], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "h_u", "IdxCu", "IdyCu", "dx2q", "dy2h", "IareaCu"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_stress_accel",
+              "bindings": {
+                "d_xy": { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["IdxCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dx2q", "i", { "op": "-", "args": ["j", 1] }] }, "x_p": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }, "w_m": { "op": "index", "args": ["dx2q", "i", "j"] }, "x_m": { "op": "index", "args": ["X", "i", "j", "k"] } } },
+                "d_xx": { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["IdyCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dy2h", "i", "j"] }, "x_p": { "op": "index", "args": ["Y", "i", "j", "k"] }, "w_m": { "op": "index", "args": ["dy2h", { "op": "+", "args": ["i", 1] }, "j"] }, "x_m": { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] } } },
+                "I_area": { "op": "index", "args": ["IareaCu", "i", "j"] },
+                "h_f": { "op": "index", "args": ["h_u", "i", "j", "k"] },
+                "h_neglect": "h_neglect"
+              }
+            }
+          },
+          0.0,
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "h_u", "IdxCu", "IdyCu", "dx2q", "dy2h", "IareaCu"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_stress_accel",
+              "bindings": {
+                "d_xy": { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["IdxCu", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["dx2q", "i", "j"] }, "x_m": { "op": "index", "args": ["X", "i", "j", "k"] } } },
+                "d_xx": { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["IdyCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dy2h", "i", "j"] }, "x_p": { "op": "index", "args": ["Y", "i", "j", "k"] }, "w_m": { "op": "index", "args": ["dy2h", { "op": "+", "args": ["i", 1] }, "j"] }, "x_m": { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] } } },
+                "I_area": { "op": "index", "args": ["IareaCu", "i", "j"] },
+                "h_f": { "op": "index", "args": ["h_u", "i", "j", "k"] },
+                "h_neglect": "h_neglect"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

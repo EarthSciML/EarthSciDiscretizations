@@ -1,0 +1,93 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_del2vort",
+    "description": "The q-point vorticity Laplacian of the MOM6 horizontal viscosity on the mom6_cgrid: del2vort(X, Y)(i,j,k) = DY_dxBu(i,j)*(IdyCv(i+1,j)*X(i+1,j,k) - IdyCv(i,j)*X(i,j,k)) + DX_dyBu(i,j)*(IdyCu(i,j+1)*Y(i,j+1,k) - IdyCu(i,j)*Y(i,j,k)) with X = vort_xy_dx (on the v-faces) and Y = vort_xy_dy (on the u-faces) the vorticity gradient components [i,j,k] (the Del2vort_q = (vort_xy_dx(I+1,j,k)*IdyCv(I+1,j) - vort_xy_dx(I,j,k)*IdyCv(I,j))*DY_dxBu(I,j) + (vort_xy_dy(I,j+1,k)*IdyCu(I,j+1) - vort_xy_dy(I,j,k)*IdyCu(I,j))*DX_dyBu(I,J) of MOM_hor_visc.F90 horizontal_viscosity :1366-1373). The forward differences of the transport-weighted gradient components across the q-point, scaled by the q-cell aspect ratios, so the Laplacian lives on the q-points (the Leith gate operand). The second difference is weighted by IdyCu, as the Fortran writes it, and not by the IdxCu that symmetry with the first (IdyCv) would suggest. CLOSED WALLS: the q-points i = N_I and j = N_J lie on the east and north walls. The gradient one step further out, X(N_I+1,j) or Y(i,N_J+1), is a difference of two masked vorticities, both 0, so those regions drop only that term. MOM6 does not mask Del2vort_q, so its value on the walls is not 0 and the h-point average Del2vort_h of the cells along the east and north walls reads it. The west-wall and south-wall q-points (0,j) and (i,0) have no storage (see mom6_cgrid_corner_avg_h). The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_del2vort(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and the metrics are free names resolved in the consuming model.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:laplacian", "order:2", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_hor_visc.F90 horizontal_viscosity, Del2vort_q at :1366-1373; the q-point convention of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" }
+  ],
+  "operators": {
+    "mom6_cgrid_del2vort": {
+      "params": ["X", "Y"],
+      "match": { "op": "mom6_cgrid_del2vort", "args": ["X", "Y"] },
+      "where": { "X": { "shape": ["i", "j", "k"] }, "Y": { "shape": ["i", "j", "k"] } },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, { "op": "-", "args": ["N_I", 1] }], [1, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [["N_I", "N_I"], [1, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
+          [[1, { "op": "-", "args": ["N_I", 1] }], ["N_J", "N_J"], [1, "N_K"]],
+          [["N_I", "N_I"], ["N_J", "N_J"], [1, "N_K"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "IdyCv", "IdyCu", "DY_dxBu", "DX_dyBu"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DY_dxBu", "i", "j"] }, "w_p": { "op": "index", "args": ["IdyCv", { "op": "+", "args": ["i", 1] }, "j"] }, "x_p": { "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, "j", "k"] }, "w_m": { "op": "index", "args": ["IdyCv", "i", "j"] }, "x_m": { "op": "index", "args": ["X", "i", "j", "k"] } } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DX_dyBu", "i", "j"] }, "w_p": { "op": "index", "args": ["IdyCu", "i", { "op": "+", "args": ["j", 1] }] }, "x_p": { "op": "index", "args": ["Y", "i", { "op": "+", "args": ["j", 1] }, "k"] }, "w_m": { "op": "index", "args": ["IdyCu", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "IdyCv", "IdyCu", "DY_dxBu", "DX_dyBu"],
+            "ranges": { "i": ["N_I", "N_I"], "j": [1, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DY_dxBu", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["IdyCv", "i", "j"] }, "x_m": { "op": "index", "args": ["X", "i", "j", "k"] } } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DX_dyBu", "i", "j"] }, "w_p": { "op": "index", "args": ["IdyCu", "i", { "op": "+", "args": ["j", 1] }] }, "x_p": { "op": "index", "args": ["Y", "i", { "op": "+", "args": ["j", 1] }, "k"] }, "w_m": { "op": "index", "args": ["IdyCu", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "IdyCv", "IdyCu", "DY_dxBu", "DX_dyBu"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": ["N_J", "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DY_dxBu", "i", "j"] }, "w_p": { "op": "index", "args": ["IdyCv", { "op": "+", "args": ["i", 1] }, "j"] }, "x_p": { "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, "j", "k"] }, "w_m": { "op": "index", "args": ["IdyCv", "i", "j"] }, "x_m": { "op": "index", "args": ["X", "i", "j", "k"] } } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DX_dyBu", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["IdyCu", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "IdyCv", "IdyCu", "DY_dxBu", "DX_dyBu"],
+            "ranges": { "i": ["N_I", "N_I"], "j": ["N_J", "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DY_dxBu", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["IdyCv", "i", "j"] }, "x_m": { "op": "index", "args": ["X", "i", "j", "k"] } } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["DX_dyBu", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["IdyCu", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
