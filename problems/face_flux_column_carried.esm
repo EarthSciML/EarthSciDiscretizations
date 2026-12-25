@@ -1,0 +1,191 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "face_flux_column_carried",
+    "description": "Numeric driver for the carried-axis face-flux divergence rule grids/column_nonuniform_1d/rules/face_flux_D_lev_supplied_faces_carried: the lowering of D(F, wrt: lev) of an INTERFACE flux bundle F[c, jn] (shape [carrier, lev_nodes]) to the per-(carrier, layer) finite-volume difference (F[c, j+1] - F[c, j]) / dz[j]. ONE model (FaceFluxCarried), the exemplar hand-derivable in exact IEEE arithmetic: NLEV = 3 layers with the binary-exact thicknesses dz = [1/4, 1/2, 1/4] and the two-carrier flux bundle F = [[1, 2, 4, 8], [3, 1, 5, 2]] over the four interfaces, so the lowered divergence is carrier 1 [4, 4, 16] and carrier 2 [-8, 8, -12] -- every expected value a dyadic fraction, asserted at rel 1e-12. The measure is the consumer's free-name dz, declared as a parameter here; the rule is imported through bindings only (no rename), the carrier axis used under its authored name, the pattern the EqESM consumers specialize via the esm-spec 9.7.7 renaming edge. The surface F[c,1] and top F[c,NLEV+1] face values are supplied inside F itself (bc:supplied_flux), exactly the parent rule's contract lifted along the carrier axis.",
+    "license": "MIT",
+    "tags": [
+      "esd:problem",
+      "grid:column_nonuniform_1d",
+      "equation:divergence"
+    ],
+    "references": [
+      {
+        "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids)."
+      }
+    ]
+  },
+  "metaparameters": {
+    "NLEV": {
+      "type": "integer",
+      "default": 3,
+      "description": "Number of layers of the exemplar column, [-]"
+    },
+    "NCARRIER": {
+      "type": "integer",
+      "default": 2,
+      "description": "Number of carriers of the exemplar flux bundle, [-]"
+    }
+  },
+  "index_sets": {
+    "carrier": {
+      "kind": "interval",
+      "size": "NCARRIER"
+    },
+    "lev": {
+      "kind": "interval",
+      "size": "NLEV"
+    },
+    "lev_nodes": {
+      "kind": "interval",
+      "size": {
+        "op": "+",
+        "args": [
+          "NLEV",
+          1
+        ]
+      }
+    }
+  },
+  "models": {
+    "FaceFluxCarried": {
+      "operator_imports": [
+        {
+          "ref": "../grids/column_nonuniform_1d/rules/face_flux_D_lev_supplied_faces_carried.esm",
+          "bindings": {
+            "NLEV": "NLEV",
+            "NCARRIER": "NCARRIER"
+          }
+        }
+      ],
+      "variables": {
+        "F": {
+          "type": "parameter",
+          "units": "1",
+          "shape": [
+            "carrier",
+            "lev_nodes"
+          ],
+          "description": "The interface flux bundle [[1,2,4,8],[3,1,5,2]] over the four interfaces (F[c,1] the surface face, F[c,4] the model top), [-]: the two domain-face values are supplied inside F itself (bc:supplied_flux),",
+          "default": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              3.0,
+              1.0,
+              5.0,
+              2.0
+            ]
+          ]
+        },
+        "dz": {
+          "type": "parameter",
+          "units": "1",
+          "shape": [
+            "lev"
+          ],
+          "description": "The layer measure [1/4, 1/2, 1/4] (binary-exact, summing to 1), [-]",
+          "default": [
+            0.25,
+            0.5,
+            0.25
+          ]
+        },
+        "DIV": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "carrier",
+            "lev"
+          ],
+          "description": "The lowered carried divergence: DIV[c, j] = (F[c, j+1] - F[c, j]) / dz[j], the conservative finite-volume difference of the flux bundle."
+        }
+      },
+      "equations": [
+        {
+          "lhs": "DIV",
+          "rhs": {
+            "op": "partial",
+            "args": [
+              "F"
+            ],
+            "wrt": "lev"
+          }
+        }
+      ],
+      "tests": [
+        {
+          "id": "carried_divergence",
+          "description": "Instant gate for the carried face-flux divergence: carrier 1 DIV = [(2-1)/0.25, (4-2)/0.5, (8-4)/0.25] = [4, 4, 16] and carrier 2 DIV = [(1-3)/0.25, (5-1)/0.5, (2-5)/0.25] = [-8, 8, -12], pinned at every layer of both carriers; every expected value is a dyadic fraction, exact in IEEE double arithmetic.",
+          "time_span": {
+            "start": 0.0,
+            "end": 0.0
+          },
+          "tolerance": {
+            "rel": 1e-12
+          },
+          "assertions": [
+            {
+              "variable": "DIV",
+              "time": 0.0,
+              "expected": 4.0,
+              "coords": {
+                "carrier": 1,
+                "lev": 1
+              }
+            },
+            {
+              "variable": "DIV",
+              "time": 0.0,
+              "expected": 4.0,
+              "coords": {
+                "carrier": 1,
+                "lev": 2
+              }
+            },
+            {
+              "variable": "DIV",
+              "time": 0.0,
+              "expected": 16.0,
+              "coords": {
+                "carrier": 1,
+                "lev": 3
+              }
+            },
+            {
+              "variable": "DIV",
+              "time": 0.0,
+              "expected": -8.0,
+              "coords": {
+                "carrier": 2,
+                "lev": 1
+              }
+            },
+            {
+              "variable": "DIV",
+              "time": 0.0,
+              "expected": 8.0,
+              "coords": {
+                "carrier": 2,
+                "lev": 2
+              }
+            },
+            {
+              "variable": "DIV",
+              "time": 0.0,
+              "expected": -12.0,
+              "coords": {
+                "carrier": 2,
+                "lev": 3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "face_flux_D_lev_supplied_faces_carried",
+    "description": "Vertical flux divergence D(F, wrt: lev) of an INTERFACE flux field F that carries a leading non-vertical axis: the parent rule face_flux_D_lev_supplied_faces is match-scoped with where {F: {shape: [lev_nodes]}} (exact-match, esm-spec 9.6.1), so a compound flux bundle F[c, jn] -- a per-ridge orographic stress bundle, a per-band radiative flux, a per-species turbulent flux -- needs this carried form, lowered to the conservative finite-volume difference (F[c, k+1] - F[c, k]) / dz[k] over all NLEV layers for every carrier c (shape [carrier, lev_nodes] -> [carrier, lev]). Exactly the parent's interior stencil lifted along the leading axis: a consuming model writes its conservation law as du/dt = -D(F, wrt: lev) + ... with F its upward (+lev) flux at the NLEV+1 interfaces, the two domain-face values supplied inside F itself (bc:supplied_flux), and the layer measure `dz` the consumer's free-name geometry observed (rebindable at the import edge, e.g. {dz: pdel} for a mass-based measure). THE BODY IS THE FLAT PER-(CARRIER, LAYER) FAQ SCAN, NOT THE PARENT'S MAKEARRAY-OVER-STENCILS LAYOUT: lifting the [lev]-shaped interior stencil per carrier would nest an aggregate (the stencil's own faq) inside this rule's faq body, which the native compiler refuses (compiler_refused_rule); its expr is the pointwise template stencils/face_flux_D_lev_carried_layer_term (with w = dz), and the flat scan is the same one-sided difference with the carrier axis carried, O(NLEV * NCARRIER). Exactly telescoping per carrier: the sum over k of dz[k] (d/dz F)[c, k] equals F[c, NLEV+1] - F[c, 1], so each carrier's column total is conserved to round-off. Priority 10 (the parent's plain-D rule fires at 0 on a bare [lev_nodes] flux; the where clauses are disjoint so precedence never actually resolves between them).",
+    "license": "MIT",
+    "tags": [
+      "esd:rule",
+      "family:finite_volume",
+      "grid:column_nonuniform_1d",
+      "op:D",
+      "axes:lev",
+      "order:2",
+      "stencil_width:2",
+      "bc:supplied_flux",
+      "carried",
+      "spec:9.6.8"
+    ],
+    "references": [
+      {
+        "citation": "LeVeque, R. J. (2007). Finite Difference Methods for Ordinary and Partial Differential Equations. SIAM. Section 2.13 (nonuniform grids)."
+      }
+    ]
+  },
+  "metaparameters": {
+    "NCARRIER": {
+      "type": "integer",
+      "default": 1,
+      "description": "Number of members of the leading carrier axis (ridges of an orographic stress bundle, bands of a radiative flux bundle, species of a tracer bundle)."
+    }
+  },
+  "index_sets": {
+    "carrier": {
+      "kind": "interval",
+      "size": "NCARRIER"
+    }
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/face_flux_D_lev_carried_layer_term.esm" }
+  ],
+  "operators": {
+    "face_flux_D_lev_supplied_faces_carried": {
+      "params": ["F"],
+      "priority": 10,
+      "match": {
+        "op": "partial",
+        "args": ["F"],
+        "wrt": "lev"
+      },
+      "where": {
+        "F": {
+          "shape": ["carrier", "lev_nodes"]
+        }
+      },
+      "body": {
+        "op": "faq",
+        "output_idx": ["c", "j"],
+        "args": ["F"],
+        "ranges": {
+          "c": { "from": "carrier" },
+          "j": { "from": "lev" }
+        },
+        "expr": {
+          "op": "apply_operator",
+          "args": [],
+          "name": "face_flux_D_lev_carried_layer_term",
+          "bindings": { "F": "F", "w": "dz", "c": "c", "j": "j" }
+        }
+      }
+    }
+  }
+}

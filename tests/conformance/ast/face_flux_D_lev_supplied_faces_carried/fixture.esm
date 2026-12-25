@@ -1,0 +1,168 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "face_flux_D_lev_supplied_faces_carried_ast_fixture",
+    "description": "AST-expansion conformance fixture for grids/column_nonuniform_1d/rules/face_flux_D_lev_supplied_faces_carried: a minimal consuming model binding NLEV=8 and NCARRIER=2 at the import edge, writing du/dt = -D(F, wrt: lev) for a declared interface flux bundle F (shape [carrier, lev_nodes]; the carrier axis is the rule's own, used under its authored name). The carried partial-lev match must fire through the fixpoint (priority 10, where F: [carrier, lev_nodes]) and lower to the rule's single-region flat faq scan over carrier and lev whose expr applies the pointwise stencil face_flux_D_lev_carried_layer_term, the one-sided flux difference (F[c,k+1]-F[c,k])/dz[k]. The model follows the grid's EDGE-ARRAY contract at NLEV=8: it takes the 9-interface (lev_nodes) quadratic-stretch array ze from the grid's shared fixture library mesh/mms_column.esm (NLEV bound to 8 at that edge as well) and derives zc = column_cell_center(ze), dz = column_cell_thickness(ze); the geometry templates are the cartesian_nonuniform_1d ones renamed onto lev by the grid's own import edge, so the expanded document's template registry carries the renamed cartesian templates beside the column wrappers that reference them (esm-spec 9.6.4 reference-preserving form: bodies stay uninlined). The golden pins the byte-identical post-lowering AST -- including the grid-derived geometry observeds -- across bindings.",
+    "license": "MIT",
+    "tags": [
+      "conformance",
+      "ast",
+      "grid:column_nonuniform_1d",
+      "rule:face_flux_D_lev_supplied_faces_carried"
+    ]
+  },
+  "models": {
+    "FaceFluxCarriedAst": {
+      "operator_imports": [
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/rules/face_flux_D_lev_supplied_faces_carried.esm",
+          "bindings": {
+            "NLEV": 8,
+            "NCARRIER": 2
+          }
+        },
+        {
+          "ref": "../../../../grids/column_nonuniform_1d/mesh/mms_column.esm",
+          "bindings": {
+            "NLEV": 8
+          }
+        }
+      ],
+      "variables": {
+        "u": {
+          "type": "unknown",
+          "units": "K",
+          "shape": [
+            "carrier",
+            "lev"
+          ],
+          "description": "Temperature bundle over the carrier and lev index sets."
+        },
+        "F": {
+          "type": "unknown",
+          "units": "K m/s",
+          "shape": [
+            "carrier",
+            "lev_nodes"
+          ],
+          "description": "Upward flux bundle at the 9 interfaces, here the interface coordinate itself on every carrier."
+        },
+        "ze": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev_nodes"
+          ],
+          "description": "Interface coordinates of the quadratic-stretch column at NLEV=8, ze[kn] = 0.6 ((kn-1)/8) + 0.4 ((kn-1)/8)^2 for kn=1..9: the grid's shared MMS test column mms_column_ze (mesh/mms_column.esm), bound at NLEV=8 at its import edge."
+        },
+        "zc": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer centres, grid-derived by applying column_cell_center to ze."
+        },
+        "dz": {
+          "type": "unknown",
+          "units": "m",
+          "shape": [
+            "lev"
+          ],
+          "description": "Layer thicknesses, grid-derived by applying column_cell_thickness to ze."
+        }
+      },
+      "equations": [
+        {
+          "lhs": {
+            "op": "ic",
+            "args": [
+              "u"
+            ]
+          },
+          "rhs": 0.0
+        },
+        {
+          "lhs": {
+            "op": "D",
+            "args": [
+              "u"
+            ],
+            "wrt": "t"
+          },
+          "rhs": {
+            "op": "-",
+            "args": [
+              {
+                "op": "partial",
+                "args": [
+                  "F"
+                ],
+                "wrt": "lev"
+              }
+            ]
+          }
+        },
+        {
+          "lhs": "F",
+          "rhs": {
+            "op": "faq",
+            "output_idx": [
+              "c",
+              "kn"
+            ],
+            "args": [
+              "ze"
+            ],
+            "ranges": {
+              "c": {
+                "from": "carrier"
+              },
+              "kn": {
+                "from": "lev_nodes"
+              }
+            },
+            "expr": {
+              "op": "index",
+              "args": [
+                "ze",
+                "kn"
+              ]
+            }
+          }
+        },
+        {
+          "lhs": "ze",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "mms_column_ze",
+            "bindings": {}
+          }
+        },
+        {
+          "lhs": "zc",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_center",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        },
+        {
+          "lhs": "dz",
+          "rhs": {
+            "op": "apply_operator",
+            "args": [],
+            "name": "column_cell_thickness",
+            "bindings": {
+              "ze": "ze"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
