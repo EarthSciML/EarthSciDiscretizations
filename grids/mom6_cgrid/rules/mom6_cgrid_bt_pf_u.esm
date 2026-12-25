@@ -1,0 +1,64 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_bt_pf_u",
+    "description": "The anomalous zonal barotropic pressure-force acceleration at an east face of the mom6_cgrid: PFu(i,j) = ((eta(i,j) - eta_PF(i,j)) * gtot_E(i,j) - (eta(i+1,j) - eta_PF(i+1,j)) * gtot_W(i+1,j)) * dgeo_de * IdxCu(i,j), the btloop_find_PF law of MOM_barotropic.F90:3303-3307 with eta_PF_BT the current eta: the free-surface height anomaly (eta - eta_PF) at the two cells bracketing the face, weighted by the effective total reduced gravity on each side (gtot_E at the east side of the west cell, gtot_W at the west side of the east cell, both at the face) and scaled by dgeo_de (the geopotential-to-SSH proportionality, 1.0 in the traced barotropic reference run) and the face's 1/length IdxCu. The law is the stencil mom6_bt_pressure_force, shared with mom6_cgrid_bt_pf_v. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_bt_pf_u(eta, eta_PF, gtot_E, gtot_W, dgeo_de, IdxCu) with eta/eta_PF/gtot_E/gtot_W/IdxCu declared [i,j] fields and dgeo_de a scalar (esm-spec 9.6.1 where clause; the scalar params need no where entry, cf. mom6_cgrid_flux_x's dt). SOLID-WALL BOUNDARIES (a basin closed by land): at i = N_I the east face is the closed east wall itself and gtot_W(i+1,*) is the west-side reduced gravity of the land cell beyond the domain, so PFu = 0 there (the wall face's velocity is zero and it never accelerates anything), matching the mom6_cgrid face rules' zeroed wall faces. The meridional sibling mom6_cgrid_bt_pf_v mirrors this along j with gtot_N/gtot_S and IdyCv at the north wall j = N_J.",
+    "license": "MIT",
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:pressure-force", "order:0", "bc:wall", "axes:i,j"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_barotropic.F90 btloop_find_PF :3303-3307 (dgeo_de = 1.0 in the traced C_JRA_t62_mom6_dyn_inst reference run); the face conventions of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [{ "ref": "../grid.esm" }, { "ref": "../stencils/mom6_bt_pressure_force.esm" }],
+  "operators": {
+    "mom6_cgrid_bt_pf_u": {
+      "params": ["eta", "eta_PF", "gtot_E", "gtot_W", "dgeo_de", "IdxCu"],
+      "match": { "op": "mom6_cgrid_bt_pf_u", "args": ["eta", "eta_PF", "gtot_E", "gtot_W", "dgeo_de", "IdxCu"] },
+      "where": {
+        "eta": { "shape": ["i", "j"] },
+        "eta_PF": { "shape": ["i", "j"] },
+        "gtot_E": { "shape": ["i", "j"] },
+        "gtot_W": { "shape": ["i", "j"] },
+        "IdxCu": { "shape": ["i", "j"] }
+      },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[1, { "op": "-", "args": ["N_I", 1] }], [1, "N_J"]],
+          [["N_I", "N_I"], [1, "N_J"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j"],
+            "args": ["eta", "eta_PF", "gtot_E", "gtot_W", "IdxCu"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, "N_J"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_bt_pressure_force",
+              "bindings": {
+                "eta_m": { "op": "index", "args": ["eta", "i", "j"] },
+                "etaPF_m": { "op": "index", "args": ["eta_PF", "i", "j"] },
+                "g_m": { "op": "index", "args": ["gtot_E", "i", "j"] },
+                "eta_p": { "op": "index", "args": ["eta", { "op": "+", "args": ["i", 1] }, "j"] },
+                "etaPF_p": { "op": "index", "args": ["eta_PF", { "op": "+", "args": ["i", 1] }, "j"] },
+                "g_p": { "op": "index", "args": ["gtot_W", { "op": "+", "args": ["i", 1] }, "j"] },
+                "dgeo_de": "dgeo_de",
+                "I_d": { "op": "index", "args": ["IdxCu", "i", "j"] }
+              }
+            }
+          },
+          0.0
+        ]
+      }
+    }
+  }
+}

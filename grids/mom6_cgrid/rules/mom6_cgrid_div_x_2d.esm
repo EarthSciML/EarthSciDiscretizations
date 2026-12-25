@@ -1,0 +1,89 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_cgrid_div_x_2d",
+    "description": "The 2D zonal C-grid flux-form divergence rewrite target D(uh, wrt: x) on the mom6_cgrid, the [i,j] sibling of mom6_cgrid_div_x: lowers the spatial derivative of the east-face barotropic volume transport field uh [i,j] to the cell divergence div_x(i,j) = (uh(i,j) - uh(i-1,j)) * IareaT(i,j) (the MOM6 2D barotropic continuity convergence (uh(i,j) - uh(i-1,j))*IareaT of the per-step eta corrector in MOM_barotropic.F90, with uh(i,j) the east-face transport of each cell and uh(i-1,j) the east-face transport of the west neighbor, i.e. the west face of cell (i,j)). SOLID-WALL BOUNDARIES: the west edge of cell i = 1 is a wall whose face flux is identically zero, so the i = 1 region is the EXPLICIT wall divergence div_x(1,j) = uh(1,j) * IareaT(1,j) — NOT the clamped difference (uh(1) - uh(1))*IareaT = 0 of a naive halo closure. The east wall is carried by the flux law, which emits the zero face flux at the east domain edge (i = N_I), so the interior region formula extends to i = N_I unchanged: div_x(N_I,j) = (0 - uh(N_I-1,j))*IareaT(N_I,j). The rule matches any D(uh, x) whose operand is a declared [i,j] field (esm-spec 9.6.1); IareaT is a free name resolved in the consuming model (the free-name contract of grids/mom6_cgrid/grid.esm). The sibling mom6_cgrid_div_x is the same law on the [i,j,k] per-layer flux; the two rules coexist because the where shape constraint filters each to its own field rank. The difference is the stencil mom6_face_flux_difference, shared with mom6_cgrid_div_y_2d. The zero wall-face transport is a REQUIREMENT on the operand: mom6_cgrid_bt_cont_u supplies it, and any other transport passed in must be 0 at the domain-edge face. Pure telescoping difference of the face transports.",
+    "license": "MIT",
+    "tags": [
+      "esd:rule",
+      "family:mom6_cgrid",
+      "grid:mom6_cgrid",
+      "op:div",
+      "order:1",
+      "bc:wall",
+      "axes:i,j",
+      "spec:9.6.8"
+    ],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      },
+      {
+        "citation": "MOM6 source: MOM_barotropic.F90 btstep, the per-step continuity convergence (uhbt(i,j) - uhbt(i-1,j))*IareaT; the face conventions of the mom6_cgrid grid.esm."
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_face_flux_difference.esm" }
+  ],
+  "operators": {
+    "mom6_cgrid_div_x_2d": {
+      "params": ["uh"],
+      "priority": 10,
+      "match": {
+        "op": "partial",
+        "args": ["uh"],
+        "wrt": "x"
+      },
+      "where": {
+        "uh": {
+          "shape": ["i", "j"]
+        }
+      },
+      "body": {
+        "op": "makearray",
+        "args": [],
+        "regions": [
+          [[2, "N_I"], [1, "N_J"]],
+          [[1, 1], [1, "N_J"]]
+        ],
+        "values": [
+          {
+            "op": "faq",
+            "output_idx": ["i", "j"],
+            "args": ["uh", "IareaT"],
+            "ranges": { "i": [2, "N_I"], "j": [1, "N_J"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_face_flux_difference",
+              "bindings": {
+                "flux_p": { "op": "index", "args": ["uh", "i", "j"] },
+                "flux_m": { "op": "index", "args": ["uh", { "op": "-", "args": ["i", 1] }, "j"] },
+                "I_area": { "op": "index", "args": ["IareaT", "i", "j"] }
+              }
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j"],
+            "args": ["uh", "IareaT"],
+            "ranges": { "i": [1, 1], "j": [1, "N_J"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_face_flux_difference",
+              "bindings": {
+                "flux_p": { "op": "index", "args": ["uh", "i", "j"] },
+                "flux_m": 0.0,
+                "I_area": { "op": "index", "args": ["IareaT", "i", "j"] }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
