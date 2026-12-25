@@ -2,7 +2,7 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_hrat_min_q",
-    "description": "The q-point thickness-ratio bound of the MOM6 horizontal viscosity on the mom6_cgrid: hrat_min_q(X, Y)(i,j,k) = min(1, min(min(X(i,j,k), X(i,j+1,k)), min(Y(i,j,k), Y(i+1,j,k)))/(hq(i,j,k) + h_neglect)) with X = h_u and Y = h_v the face thicknesses [i,j,k] (the hrat_min_q = min(1, min(h_u(i,j), h_u(i,j+1), h_v(i,j), h_v(i+1,j))/(hq(i,j) + h_neglect)) of MOM_hor_visc.F90 horizontal_viscosity :1604-1610, the q-point viscosity bound of the Kh_q cap). The ratio of the smallest of the four face thicknesses around the q-point to the q-cell harmonic thickness (floored by the h_neglect scalar) is capped at 1; hq is the q-point harmonic-mean thickness of the mom6_cgrid_hq rule (the consumer binds the computed hq field as the free name). SOLID-WALL BOUNDARIES: the q-points at the east edge (i = N_I) read the nonexistent Y(i+1,j), and the q-points at the north edge (j = N_J) read the nonexistent X(i,j+1), so those regions are the EXPLICIT zero strips — NOT clamped reads of nonexistent cells. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_hrat_min_q(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and hq/h_neglect are free names resolved in the consuming model.",
+    "description": "The q-point thickness-ratio bound of the MOM6 horizontal viscosity on the mom6_cgrid: hrat_min_q(X, Y)(i,j,k) = min(1, min(min(X(i,j,k), X(i,j+1,k)), min(Y(i,j,k), Y(i+1,j,k)))/(hq(i,j,k) + h_neglect)) with X = h_u and Y = h_v the face thicknesses [i,j,k] (the hrat_min_q = min(1, min(h_u(i,j), h_u(i,j+1), h_v(i,j), h_v(i+1,j))/(hq(i,j) + h_neglect)) of MOM_hor_visc.F90 horizontal_viscosity :1604-1610, the q-point viscosity bound of the Kh_q cap). The ratio of the smallest of the four face thicknesses around the q-point to the q-cell harmonic thickness (floored by the h_neglect scalar) is capped at 1; hq is the q-point harmonic-mean thickness of the mom6_cgrid_hq rule (the consumer binds the computed hq field as the free name). CLOSED WALLS: the q-points i = N_I and j = N_J lie on the east and north walls, where two of the four faces are land. A land face has zero thickness in MOM6 (USE_LAND_MASK_FOR_HVISC), so the smallest face thickness and with it the ratio is exactly 0; the wall value has no effect in any case, because the q-point viscosities it bounds only enter str_xy, which is multiplied by mask2dBu = 0 there (free slip). MOM6's no-slip branch replaces hrat_min at coastal points and is not covered by this rule. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_hrat_min_q(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and hq/h_neglect are free names resolved in the consuming model.",
     "license": "MIT",
     "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:bound", "order:0", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
     "references": [
@@ -15,7 +15,10 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_hrat_min.esm" }
+  ],
   "operators": {
     "mom6_cgrid_hrat_min_q": {
       "params": ["X", "Y"],
@@ -33,39 +36,9 @@
           {
             "op": "faq",
             "output_idx": ["i", "j", "k"],
-            "args": ["X", "Y", "hq", "h_neglect"],
+            "args": ["X", "Y", "hq"],
             "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
-            "expr": {
-              "op": "min",
-              "args": [
-                { "op": "const", "args": [], "value": 1.0, "units": "1" },
-                {
-                  "op": "/",
-                  "args": [
-                    {
-                      "op": "min",
-                      "args": [
-                        {
-                          "op": "min",
-                          "args": [
-                            { "op": "index", "args": ["X", "i", "j", "k"] },
-                            { "op": "index", "args": ["X", "i", { "op": "+", "args": ["j", 1] }, "k"] }
-                          ]
-                        },
-                        {
-                          "op": "min",
-                          "args": [
-                            { "op": "index", "args": ["Y", "i", "j", "k"] },
-                            { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] }
-                          ]
-                        }
-                      ]
-                    },
-                    { "op": "+", "args": [{ "op": "index", "args": ["hq", "i", "j", "k"] }, "h_neglect"] }
-                  ]
-                }
-              ]
-            }
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_hrat_min", "bindings": { "h_u1": { "op": "index", "args": ["X", "i", "j", "k"] }, "h_u2": { "op": "index", "args": ["X", "i", { "op": "+", "args": ["j", 1] }, "k"] }, "h_v1": { "op": "index", "args": ["Y", "i", "j", "k"] }, "h_v2": { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] }, "h_c": { "op": "index", "args": ["hq", "i", "j", "k"] }, "h_neglect": "h_neglect" } }
           },
           0.0,
           0.0

@@ -2,7 +2,7 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_tension_y",
-    "description": "The meridional h-point tension rate of the MOM6 horizontal viscosity on the mom6_cgrid: tension_y(i,j,k) = DX_dyT(i,j)*(IdxCv(i,j)*X(i,j,k) - IdxCv(i,j-1)*X(i,j-1,k)) with X a cell velocity field [i,j,k] and IdxCv(i,j) = 1/dxCv the reciprocal of the north-face v-cell zonal length (the dvdy = (IdxCv(i,j)*v(i,j,k) - IdxCv(i,j-1)*v(i,j-1,k))*DX_dyT(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1296-1302, the second term of the h-point tension sh_xx = dudx - dvdy). The backward difference of the transport-weighted velocity across the cell is scaled by the dimensionless DX_dyT = dxT/dyT aspect ratio of the cell, so the rate lives on the T cells. SOLID-WALL BOUNDARY: the south edge of cell j = 1 is a wall whose south neighbor face does not exist, so the j = 1 region is the EXPLICIT zero strip tension_y(i,1,k) = 0 — NOT a clamped read of the nonexistent cell j = 0. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_tension_y(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdxCv/DX_dyT are free names resolved in the consuming model.",
+    "description": "The meridional h-point tension rate of the MOM6 horizontal viscosity on the mom6_cgrid: tension_y(i,j,k) = DX_dyT(i,j)*(IdxCv(i,j)*X(i,j,k) - IdxCv(i,j-1)*X(i,j-1,k)) with X a cell velocity field [i,j,k] and IdxCv(i,j) = 1/dxCv the reciprocal of the north-face v-cell zonal length (the dvdy = (IdxCv(i,j)*v(i,j,k) - IdxCv(i,j-1)*v(i,j-1,k))*DX_dyT(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1296-1302, the second term of the h-point tension sh_xx = dudx - dvdy). The backward difference of the transport-weighted velocity across the cell is scaled by the dimensionless DX_dyT = dxT/dyT aspect ratio of the cell, so the rate lives on the T cells. CLOSED WALLS: the south face of cell j = 1 is the south wall, whose face velocity v(i,0) is 0 in MOM6, so the j = 1 region drops only that term: tension_y(i,1,k) = DX_dyT(i,1)*(IdxCv(i,1)*X(i,1,k)). The north wall needs no region of its own: its face j = N_J is stored and carries the zero wall velocity. ASSUMPTION: the dropped wall value is exactly 0 for a velocity, but not for X = Del2v, whose value on the south wall face, -Idx2dyCv(i,0)*(dx2h(i,1)*sh_xx(i,1)), this grid has no storage for; a consumer that needs the biharmonic stress of the cells along the south wall carries a land row at j = 1. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_tension_y(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdxCv/DX_dyT are free names resolved in the consuming model.",
     "license": "MIT",
     "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:strain", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
     "references": [
@@ -15,7 +15,10 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" }
+  ],
   "operators": {
     "mom6_cgrid_tension_y": {
       "params": ["X"],
@@ -35,20 +38,36 @@
             "args": ["X", "IdxCv", "DX_dyT"],
             "ranges": { "i": [1, "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
             "expr": {
-              "op": "*",
-              "args": [
-                { "op": "index", "args": ["DX_dyT", "i", "j"] },
-                {
-                  "op": "-",
-                  "args": [
-                    { "op": "*", "args": [{ "op": "index", "args": ["IdxCv", "i", "j"] }, { "op": "index", "args": ["X", "i", "j", "k"] }] },
-                    { "op": "*", "args": [{ "op": "index", "args": ["IdxCv", "i", { "op": "-", "args": ["j", 1] }] }, { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }] }
-                  ]
-                }
-              ]
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DX_dyT", "i", "j"] },
+                "w_p": { "op": "index", "args": ["IdxCv", "i", "j"] },
+                "x_p": { "op": "index", "args": ["X", "i", "j", "k"] },
+                "w_m": { "op": "index", "args": ["IdxCv", "i", { "op": "-", "args": ["j", 1] }] },
+                "x_m": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }
+              }
             }
           },
-          0.0
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdxCv", "DX_dyT"],
+            "ranges": { "i": [1, "N_I"], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DX_dyT", "i", "j"] },
+                "w_p": { "op": "index", "args": ["IdxCv", "i", "j"] },
+                "x_p": { "op": "index", "args": ["X", "i", "j", "k"] },
+                "w_m": 0.0,
+                "x_m": 0.0
+              }
+            }
+          }
         ]
       }
     }

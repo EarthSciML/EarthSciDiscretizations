@@ -2,7 +2,7 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_laplacian_u",
-    "description": "The u-point strain Laplacian of the MOM6 horizontal viscosity on the mom6_cgrid: laplacian_u(X, Y)(i,j,k) = Idx2dyCu(i,j)*(dx2q(i,j)*X(i,j,k) - dx2q(i,j-1)*X(i,j-1,k)) + Idxdy2u(i,j)*(dy2h(i+1,j)*Y(i+1,j,k) - dy2h(i,j)*Y(i,j,k)) with X = sh_xy the q-point shear [i,j,k], Y = sh_xx the h-point tension [i,j,k], Idx2dyCu/Idxdy2u the u-point curvature reciprocals (1/(dx2dy) and 1/(dx dy2) of the u-cells) and dx2q/dy2h the squared q/h-point spacings (the Del2u = Idx2dyCu*(dx2q*sh_xy(I,j) - dx2q*sh_xy(I,j-1)) + Idxdy2u*(dy2h*sh_xx(i+1,J) - dy2h*sh_xx(i,J)) of MOM_hor_visc.F90 horizontal_viscosity :1335-1339). The meridional difference of the q-point shear (south q-point minus north q-point of the u-cell) plus the zonal difference of the h-point tension (east cell minus cell), each weighted by the u-cell curvature reciprocal, so the Laplacian lives on the east faces. SOLID-WALL BOUNDARIES: the east face at the domain edge (i = N_I) is a wall whose east h-cell does not exist (the dy2h(i+1,j) read), and the south row (j = 1) is the wall row whose south q-point does not exist (the dx2q(i,j-1) read), so the i = N_I and j = 1 regions are the EXPLICIT zero strips laplacian_u(N_I,j,k) = laplacian_u(i,1,k) = 0 — NOT clamped reads of nonexistent cells. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_laplacian_u(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and the metrics are free names resolved in the consuming model.",
+    "description": "The u-point strain Laplacian of the MOM6 horizontal viscosity on the mom6_cgrid: laplacian_u(X, Y)(i,j,k) = Idx2dyCu(i,j)*(dx2q(i,j)*X(i,j,k) - dx2q(i,j-1)*X(i,j-1,k)) + Idxdy2u(i,j)*(dy2h(i+1,j)*Y(i+1,j,k) - dy2h(i,j)*Y(i,j,k)) with X = sh_xy the q-point shear [i,j,k], Y = sh_xx the h-point tension [i,j,k], Idx2dyCu/Idxdy2u the u-point curvature reciprocals (1/(dx2dy) and 1/(dx dy2) of the u-cells) and dx2q/dy2h the squared q/h-point spacings (the Del2u = Idx2dyCu*(dx2q*sh_xy(I,j) - dx2q*sh_xy(I,j-1)) + Idxdy2u*(dy2h*sh_xx(i+1,J) - dy2h*sh_xx(i,J)) of MOM_hor_visc.F90 horizontal_viscosity :1335-1339). The meridional difference of the q-point shear (south q-point minus north q-point of the u-cell) plus the zonal difference of the h-point tension (east cell minus cell), each weighted by the u-cell curvature reciprocal, so the Laplacian lives on the east faces. CLOSED WALLS: at j = 1 the south q-point lies on the south wall, where sh_xy is 0 in MOM6 (multiplied by mask2dBu, free slip), so the X(i,0) term is dropped; at i = N_I (the east wall face) the cell to the east is land, where every velocity and so sh_xx is 0, so the Y(N_I+1,j) term is dropped. MOM6 does not mask Del2u, so its wall-face value is not 0 and tension_x reads it. The q-points on the north and east walls are stored and carry the masked 0, so X must be the masked shear. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_laplacian_u(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause), and the metrics are free names resolved in the consuming model.",
     "license": "MIT",
     "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:laplacian", "order:2", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
     "references": [
@@ -15,7 +15,10 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" }
+  ],
   "operators": {
     "mom6_cgrid_laplacian_u": {
       "params": ["X", "Y"],
@@ -26,49 +29,63 @@
         "args": [],
         "regions": [
           [[1, { "op": "-", "args": ["N_I", 1] }], [2, "N_J"], [1, "N_K"]],
-          [["N_I", "N_I"], [1, "N_J"], [1, "N_K"]],
-          [[1, { "op": "-", "args": ["N_I", 1] }], [1, 1], [1, "N_K"]]
+          [["N_I", "N_I"], [2, "N_J"], [1, "N_K"]],
+          [[1, { "op": "-", "args": ["N_I", 1] }], [1, 1], [1, "N_K"]],
+          [["N_I", "N_I"], [1, 1], [1, "N_K"]]
         ],
         "values": [
           {
             "op": "faq",
             "output_idx": ["i", "j", "k"],
-            "args": ["X", "Y", "Idx2dyCu", "dx2q", "Idxdy2u", "dy2h"],
+            "args": ["X", "Y", "Idx2dyCu", "Idxdy2u", "dx2q", "dy2h"],
             "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [2, "N_J"], "k": [1, "N_K"] },
             "expr": {
               "op": "+",
               "args": [
-                {
-                  "op": "*",
-                  "args": [
-                    { "op": "index", "args": ["Idx2dyCu", "i", "j"] },
-                    {
-                      "op": "-",
-                      "args": [
-                        { "op": "*", "args": [{ "op": "index", "args": ["dx2q", "i", "j"] }, { "op": "index", "args": ["X", "i", "j", "k"] }] },
-                        { "op": "*", "args": [{ "op": "index", "args": ["dx2q", "i", { "op": "-", "args": ["j", 1] }] }, { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }] }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "op": "*",
-                  "args": [
-                    { "op": "index", "args": ["Idxdy2u", "i", "j"] },
-                    {
-                      "op": "-",
-                      "args": [
-                        { "op": "*", "args": [{ "op": "index", "args": ["dy2h", { "op": "+", "args": ["i", 1] }, "j"] }, { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] }] },
-                        { "op": "*", "args": [{ "op": "index", "args": ["dy2h", "i", "j"] }, { "op": "index", "args": ["Y", "i", "j", "k"] }] }
-                      ]
-                    }
-                  ]
-                }
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idx2dyCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dx2q", "i", "j"] }, "x_p": { "op": "index", "args": ["X", "i", "j", "k"] }, "w_m": { "op": "index", "args": ["dx2q", "i", { "op": "-", "args": ["j", 1] }] }, "x_m": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] } } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idxdy2u", "i", "j"] }, "w_p": { "op": "index", "args": ["dy2h", { "op": "+", "args": ["i", 1] }, "j"] }, "x_p": { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] }, "w_m": { "op": "index", "args": ["dy2h", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
               ]
             }
           },
-          0.0,
-          0.0
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "Idx2dyCu", "Idxdy2u", "dx2q", "dy2h"],
+            "ranges": { "i": ["N_I", "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idx2dyCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dx2q", "i", "j"] }, "x_p": { "op": "index", "args": ["X", "i", "j", "k"] }, "w_m": { "op": "index", "args": ["dx2q", "i", { "op": "-", "args": ["j", 1] }] }, "x_m": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] } } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idxdy2u", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["dy2h", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "Idx2dyCu", "Idxdy2u", "dx2q", "dy2h"],
+            "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idx2dyCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dx2q", "i", "j"] }, "x_p": { "op": "index", "args": ["X", "i", "j", "k"] }, "w_m": 0.0, "x_m": 0.0 } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idxdy2u", "i", "j"] }, "w_p": { "op": "index", "args": ["dy2h", { "op": "+", "args": ["i", 1] }, "j"] }, "x_p": { "op": "index", "args": ["Y", { "op": "+", "args": ["i", 1] }, "j", "k"] }, "w_m": { "op": "index", "args": ["dy2h", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y", "Idx2dyCu", "Idxdy2u", "dx2q", "dy2h"],
+            "ranges": { "i": ["N_I", "N_I"], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": {
+              "op": "+",
+              "args": [
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idx2dyCu", "i", "j"] }, "w_p": { "op": "index", "args": ["dx2q", "i", "j"] }, "x_p": { "op": "index", "args": ["X", "i", "j", "k"] }, "w_m": 0.0, "x_m": 0.0 } },
+                { "op": "apply_operator", "args": [], "name": "mom6_weighted_diff", "bindings": { "r": { "op": "index", "args": ["Idxdy2u", "i", "j"] }, "w_p": 0.0, "x_p": 0.0, "w_m": { "op": "index", "args": ["dy2h", "i", "j"] }, "x_m": { "op": "index", "args": ["Y", "i", "j", "k"] } } }
+              ]
+            }
+          }
         ]
       }
     }

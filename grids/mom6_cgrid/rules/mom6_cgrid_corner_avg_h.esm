@@ -2,7 +2,7 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_corner_avg_h",
-    "description": "The h-point corner average of a q-point field on the mom6_cgrid: corner_avg_h(X)(i,j,k) = 0.25*((X(i,j,k) + X(i-1,j-1,k)) + (X(i-1,j,k) + X(i,j-1,k))), the mean of the four q-point values at the corners of T cell (i,j): the NE q-point X(i,j), the SW q-point X(i-1,j-1) of the SW neighbor cell, and the two intermediate corners (the Del2vort_h = 0.25*((Del2vort_q(i,j) + Del2vort_q(i-1,j-1)) + (Del2vort_q(i-1,j) + Del2vort_q(i,j-1))) of MOM_hor_visc.F90 horizontal_viscosity :1386-1388, the h-point average feeding the Leith gate AhLth). Every region applies the one law mom6_q_corner_sum with region bindings (the same stencil the q-point mom6_cgrid_sum_q uses, here bound to the four CELL values around the q-points of the cell): the law is the scalar q-cell corner sum of the existing stencil scaled by 0.25. SOLID-WALL STRIPS: the west column (i = 1) reads the nonexistent X(i-1,j), the east two columns (i = N_I-1..N_I) and the south row (j = 1) and north two rows (j = N_J-1..N_J) lie on/read beyond the closed domain walls, so those regions carry the EXPLICIT zero value (the value of a q-point on a land wall) — they are stencil-supply strips, not clamped reads. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_corner_avg_h(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause).",
+    "description": "The h-point corner average of a q-point field on the mom6_cgrid: corner_avg_h(X)(i,j,k) = 0.25*((X(i,j,k) + X(i-1,j-1,k)) + (X(i-1,j,k) + X(i,j-1,k))), the mean of the four q-point values at the corners of T cell (i,j): the NE q-point X(i,j), the SW q-point X(i-1,j-1) of the SW neighbor cell, and the two intermediate corners (the Del2vort_h = 0.25*((Del2vort_q(i,j) + Del2vort_q(i-1,j-1)) + (Del2vort_q(i-1,j) + Del2vort_q(i,j-1))) of MOM_hor_visc.F90 horizontal_viscosity :1386-1388, the h-point average feeding the Leith gate AhLth). Every region applies the one law mom6_corner_mean, a quarter of the corner sum mom6_q_corner_sum. CLOSED WALLS: the cells i = 1 and j = 1 have two corners (the cell (1,1) three) on the west and south walls, at the q-points (0,j) and (i,0) that this grid does not store; those regions drop the missing corners and keep the 0.25 weight. The east and north walls need no region, because their q-points are stored and are read like any other. ASSUMPTION: a dropped corner is exactly 0 for a field MOM6 multiplies by mask2dBu (sh_xy, vort_xy, str_xy), but not for X = Del2vort_q, which MOM6 leaves unmasked and whose west-wall and south-wall values need metrics this grid does not store; a consumer that needs Del2vort_h in the cells along those walls carries a land column at i = 1 and a land row at j = 1. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_corner_avg_h(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause).",
     "license": "MIT",
     "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:avg", "order:0", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
     "references": [
@@ -15,7 +15,10 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }, { "ref": "../stencils/mom6_q_corner_sum.esm" }],
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_corner_mean.esm" }
+  ],
   "operators": {
     "mom6_cgrid_corner_avg_h": {
       "params": ["X"],
@@ -25,48 +28,40 @@
         "op": "makearray",
         "args": [],
         "regions": [
-          [[2, { "op": "-", "args": ["N_I", 2] }], [2, { "op": "-", "args": ["N_J", 2] }], [1, "N_K"]],
-          [[1, 1], [2, { "op": "-", "args": ["N_J", 2] }], [1, "N_K"]],
-          [[{ "op": "-", "args": ["N_I", 1] }, "N_I"], [2, { "op": "-", "args": ["N_J", 2] }], [1, "N_K"]],
-          [[2, { "op": "-", "args": ["N_I", 2] }], [1, 1], [1, "N_K"]],
-          [[2, { "op": "-", "args": ["N_I", 2] }], [{ "op": "-", "args": ["N_J", 1] }, "N_J"], [1, "N_K"]],
-          [[1, 1], [1, 1], [1, "N_K"]],
-          [[{ "op": "-", "args": ["N_I", 1] }, "N_I"], [1, 1], [1, "N_K"]],
-          [[1, 1], [{ "op": "-", "args": ["N_J", 1] }, "N_J"], [1, "N_K"]],
-          [[{ "op": "-", "args": ["N_I", 1] }, "N_I"], [{ "op": "-", "args": ["N_J", 1] }, "N_J"], [1, "N_K"]]
+          [[2, "N_I"], [2, "N_J"], [1, "N_K"]],
+          [[1, 1], [2, "N_J"], [1, "N_K"]],
+          [[2, "N_I"], [1, 1], [1, "N_K"]],
+          [[1, 1], [1, 1], [1, "N_K"]]
         ],
         "values": [
           {
             "op": "faq",
             "output_idx": ["i", "j", "k"],
             "args": ["X"],
-            "ranges": { "i": [2, { "op": "-", "args": ["N_I", 2] }], "j": [2, { "op": "-", "args": ["N_J", 2] }], "k": [1, "N_K"] },
-            "expr": {
-              "op": "*",
-              "args": [
-                { "op": "const", "args": [], "value": 0.25, "units": "1" },
-                {
-                  "op": "apply_operator",
-                  "args": [],
-                  "name": "mom6_q_corner_sum",
-                  "bindings": {
-                    "x_s": { "op": "index", "args": ["X", "i", "j", "k"] },
-                    "x_n": { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, { "op": "-", "args": ["j", 1] }, "k"] },
-                    "x_w": { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, "j", "k"] },
-                    "x_e": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }
-                  }
-                }
-              ]
-            }
+            "ranges": { "i": [2, "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_corner_mean", "bindings": { "x_a": { "op": "index", "args": ["X", "i", "j", "k"] }, "x_d": { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, { "op": "-", "args": ["j", 1] }, "k"] }, "x_b": { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, "j", "k"] }, "x_c": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] } } }
           },
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X"],
+            "ranges": { "i": [1, 1], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_corner_mean", "bindings": { "x_a": { "op": "index", "args": ["X", "i", "j", "k"] }, "x_d": 0.0, "x_b": 0.0, "x_c": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] } } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X"],
+            "ranges": { "i": [2, "N_I"], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_corner_mean", "bindings": { "x_a": { "op": "index", "args": ["X", "i", "j", "k"] }, "x_d": 0.0, "x_b": { "op": "index", "args": ["X", { "op": "-", "args": ["i", 1] }, "j", "k"] }, "x_c": 0.0 } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X"],
+            "ranges": { "i": [1, 1], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_corner_mean", "bindings": { "x_a": { "op": "index", "args": ["X", "i", "j", "k"] }, "x_d": 0.0, "x_b": 0.0, "x_c": 0.0 } }
+          }
         ]
       }
     }

@@ -2,7 +2,7 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_shear_x",
-    "description": "The zonal q-point shear rate of the MOM6 horizontal viscosity on the mom6_cgrid: shear_x(i,j,k) = DY_dxBu(i,j)*(IdyCv(i+1,j)*X(i+1,j,k) - IdyCv(i,j)*X(i,j,k)) with X a face velocity field [i,j,k] and IdyCv(i,j) = 1/dyCv the reciprocal of the north-face v-cell meridional length (the dvdx = (v(i+1,j,k)*IdyCv(i+1,j) - v(i,j,k)*IdyCv(i,j))*DY_dxBu(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1304-1310, the first term of the q-point shear sh_xy = mask2dBu*(dvdx + dudy)). The forward difference of the transport-weighted velocity across the q-point is scaled by the dimensionless DY_dxBu = dyBu/dxBu aspect ratio of the q-cell, so the rate lives on the q-points at the NE corners of the T cells. SOLID-WALL BOUNDARY: the q-points at the east domain edge (i = N_I) lie on the east wall, where the v-face beyond (v(N_I+1,j)) does not exist, so the i = N_I region is the EXPLICIT zero strip shear_x(N_I,j,k) = 0 — NOT a clamped read of the nonexistent face. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_shear_x(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdyCv/DY_dxBu are free names resolved in the consuming model.",
+    "description": "The zonal q-point shear rate of the MOM6 horizontal viscosity on the mom6_cgrid: shear_x(i,j,k) = DY_dxBu(i,j)*(IdyCv(i+1,j)*X(i+1,j,k) - IdyCv(i,j)*X(i,j,k)) with X a face velocity field [i,j,k] and IdyCv(i,j) = 1/dyCv the reciprocal of the north-face v-cell meridional length (the dvdx = (v(i+1,j,k)*IdyCv(i+1,j) - v(i,j,k)*IdyCv(i,j))*DY_dxBu(i,j) of MOM_hor_visc.F90 horizontal_viscosity :1304-1310, the first term of the q-point shear sh_xy = mask2dBu*(dvdx + dudy)). The forward difference of the transport-weighted velocity across the q-point is scaled by the dimensionless DY_dxBu = dyBu/dxBu aspect ratio of the q-cell, so the rate lives on the q-points at the NE corners of the T cells. CLOSED WALLS: the q-points i = N_I lie on the east wall, and the v-face east of them, v(N_I+1,j), is a land face whose velocity is 0 in MOM6, so the i = N_I region drops only that term: shear_x(N_I,j,k) = -DY_dxBu(N_I,j)*(X(N_I,j,k)*IdyCv(N_I,j)). MOM6 computes this value too and then multiplies it by mask2dBu, which is 0 on the wall (free slip), so a consumer must apply the mask as the Fortran does. The q-points j = N_J read only the stored north-wall faces. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_shear_x(X); X is a param whose shape must be declared [i,j,k] (esm-spec 9.6.1 where clause), and IdyCv/DY_dxBu are free names resolved in the consuming model.",
     "license": "MIT",
     "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:strain", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
     "references": [
@@ -15,7 +15,10 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_weighted_diff.esm" }
+  ],
   "operators": {
     "mom6_cgrid_shear_x": {
       "params": ["X"],
@@ -35,20 +38,36 @@
             "args": ["X", "IdyCv", "DY_dxBu"],
             "ranges": { "i": [1, { "op": "-", "args": ["N_I", 1] }], "j": [1, "N_J"], "k": [1, "N_K"] },
             "expr": {
-              "op": "*",
-              "args": [
-                { "op": "index", "args": ["DY_dxBu", "i", "j"] },
-                {
-                  "op": "-",
-                  "args": [
-                    { "op": "*", "args": [{ "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, "j", "k"] }, { "op": "index", "args": ["IdyCv", { "op": "+", "args": ["i", 1] }, "j"] }] },
-                    { "op": "*", "args": [{ "op": "index", "args": ["X", "i", "j", "k"] }, { "op": "index", "args": ["IdyCv", "i", "j"] }] }
-                  ]
-                }
-              ]
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DY_dxBu", "i", "j"] },
+                "w_p": { "op": "index", "args": ["IdyCv", { "op": "+", "args": ["i", 1] }, "j"] },
+                "x_p": { "op": "index", "args": ["X", { "op": "+", "args": ["i", 1] }, "j", "k"] },
+                "w_m": { "op": "index", "args": ["IdyCv", "i", "j"] },
+                "x_m": { "op": "index", "args": ["X", "i", "j", "k"] }
+              }
             }
           },
-          0.0
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "IdyCv", "DY_dxBu"],
+            "ranges": { "i": ["N_I", "N_I"], "j": [1, "N_J"], "k": [1, "N_K"] },
+            "expr": {
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_weighted_diff",
+              "bindings": {
+                "r": { "op": "index", "args": ["DY_dxBu", "i", "j"] },
+                "w_p": 0.0,
+                "x_p": 0.0,
+                "w_m": { "op": "index", "args": ["IdyCv", "i", "j"] },
+                "x_m": { "op": "index", "args": ["X", "i", "j", "k"] }
+              }
+            }
+          }
         ]
       }
     }

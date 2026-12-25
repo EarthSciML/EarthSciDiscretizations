@@ -2,7 +2,7 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_grad_vort_mag",
-    "description": "The h-point magnitude of the q-point vorticity gradient on the mom6_cgrid: grad_vort_mag(X, Y)(i,j,k) = sqrt((0.5*(X(i,j,k) + X(i,j-1,k)))^2 + (0.5*(Y(i,j,k) + Y(i-1,j,k)))^2) with X = vort_xy_dx and Y = vort_xy_dy the q-point vorticity gradient components [i,j,k] (the vert_vort_mag = sqrt((0.5*(vort_xy_dx(i,j) + vort_xy_dx(i,j-1)))^2 + (0.5*(vort_xy_dy(i,j) + vort_xy_dy(i-1,j)))^2) of MOM_hor_visc.F90 horizontal_viscosity :1360-1362, the USE_BETA_IN_LEITH = False form of the Leith viscosity magnitude). Each component is averaged across the q-points of the cell (the south neighbor for the zonal component, the west neighbor for the meridional one), then the RMS is formed on the T cells. SOLID-WALL STRIPS: the west column (i = 1) reads the nonexistent Y(i-1,j), the south row (j = 1) reads the nonexistent X(i,j-1), and the east column (i = N_I) and north row (j = N_J) lie on the closed domain walls, so those regions carry the EXPLICIT zero value — they are stencil-supply strips, not clamped reads. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_grad_vort_mag(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause).",
+    "description": "The h-point magnitude of the q-point vorticity gradient on the mom6_cgrid: grad_vort_mag(X, Y)(i,j,k) = sqrt((0.5*(X(i,j,k) + X(i,j-1,k)))^2 + (0.5*(Y(i,j,k) + Y(i-1,j,k)))^2) with X = vort_xy_dx and Y = vort_xy_dy the q-point vorticity gradient components [i,j,k] (the vert_vort_mag = sqrt((0.5*(vort_xy_dx(i,j) + vort_xy_dx(i,j-1)))^2 + (0.5*(vort_xy_dy(i,j) + vort_xy_dy(i-1,j)))^2) of MOM_hor_visc.F90 horizontal_viscosity :1360-1362, the USE_BETA_IN_LEITH = False form of the Leith viscosity magnitude). Each component is averaged across the q-points of the cell (the south neighbor for the zonal component, the west neighbor for the meridional one), then the RMS is formed on the T cells. CLOSED WALLS: the west face of the cells i = 1 and the south face of the cells j = 1 lie on the wall. The gradient along a wall face is a difference of two masked wall vorticities, both 0, so Y(0,j) and X(i,0) are exactly 0 in MOM6 and those regions drop only that term, keeping the 0.5 weight. The east and north walls need no region, because their faces are stored and carry the same 0. The beta term of USE_BETA_IN_LEITH would make the wall values nonzero; it is off in the reference run and is not part of this rule. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_grad_vort_mag(X, Y); both params must be declared [i,j,k] fields (esm-spec 9.6.1 where clause).",
     "license": "MIT",
     "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:vort", "order:1", "bc:wall", "axes:i,j,k", "spec:9.6.8"],
     "references": [
@@ -15,7 +15,10 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operator_imports": [
+    { "ref": "../grid.esm" },
+    { "ref": "../stencils/mom6_vort_grad_mag.esm" }
+  ],
   "operators": {
     "mom6_cgrid_grad_vort_mag": {
       "params": ["X", "Y"],
@@ -25,79 +28,40 @@
         "op": "makearray",
         "args": [],
         "regions": [
-          [[2, { "op": "-", "args": ["N_I", 1] }], [2, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
-          [[1, 1], [2, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
-          [["N_I", "N_I"], [2, { "op": "-", "args": ["N_J", 1] }], [1, "N_K"]],
-          [[2, { "op": "-", "args": ["N_I", 1] }], [1, 1], [1, "N_K"]],
-          [[2, { "op": "-", "args": ["N_I", 1] }], ["N_J", "N_J"], [1, "N_K"]],
-          [[1, 1], [1, 1], [1, "N_K"]],
-          [["N_I", "N_I"], [1, 1], [1, "N_K"]],
-          [[1, 1], ["N_J", "N_J"], [1, "N_K"]],
-          [["N_I", "N_I"], ["N_J", "N_J"], [1, "N_K"]]
+          [[2, "N_I"], [2, "N_J"], [1, "N_K"]],
+          [[1, 1], [2, "N_J"], [1, "N_K"]],
+          [[2, "N_I"], [1, 1], [1, "N_K"]],
+          [[1, 1], [1, 1], [1, "N_K"]]
         ],
         "values": [
           {
             "op": "faq",
             "output_idx": ["i", "j", "k"],
             "args": ["X", "Y"],
-            "ranges": { "i": [2, { "op": "-", "args": ["N_I", 1] }], "j": [2, { "op": "-", "args": ["N_J", 1] }], "k": [1, "N_K"] },
-            "expr": {
-              "op": "sqrt",
-              "args": [
-                {
-                  "op": "+",
-                  "args": [
-                    {
-                      "op": "^",
-                      "args": [
-                        {
-                          "op": "*",
-                          "args": [
-                            { "op": "const", "args": [], "value": 0.5, "units": "1" },
-                            {
-                              "op": "+",
-                              "args": [
-                                { "op": "index", "args": ["X", "i", "j", "k"] },
-                                { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }
-                              ]
-                            }
-                          ]
-                        },
-                        2
-                      ]
-                    },
-                    {
-                      "op": "^",
-                      "args": [
-                        {
-                          "op": "*",
-                          "args": [
-                            { "op": "const", "args": [], "value": 0.5, "units": "1" },
-                            {
-                              "op": "+",
-                              "args": [
-                                { "op": "index", "args": ["Y", "i", "j", "k"] },
-                                { "op": "index", "args": ["Y", { "op": "-", "args": ["i", 1] }, "j", "k"] }
-                              ]
-                            }
-                          ]
-                        },
-                        2
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
+            "ranges": { "i": [2, "N_I"], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": { "op": "index", "args": ["Y", { "op": "-", "args": ["i", 1] }, "j", "k"] } } }
           },
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0,
-          0.0
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [1, 1], "j": [2, "N_J"], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": { "op": "index", "args": ["X", "i", { "op": "-", "args": ["j", 1] }, "k"] }, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": 0.0 } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [2, "N_I"], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": 0.0, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": { "op": "index", "args": ["Y", { "op": "-", "args": ["i", 1] }, "j", "k"] } } }
+          },
+          {
+            "op": "faq",
+            "output_idx": ["i", "j", "k"],
+            "args": ["X", "Y"],
+            "ranges": { "i": [1, 1], "j": [1, 1], "k": [1, "N_K"] },
+            "expr": { "op": "apply_operator", "args": [], "name": "mom6_vort_grad_mag", "bindings": { "gx_n": { "op": "index", "args": ["X", "i", "j", "k"] }, "gx_s": 0.0, "gy_e": { "op": "index", "args": ["Y", "i", "j", "k"] }, "gy_w": 0.0 } }
+          }
         ]
       }
     }
