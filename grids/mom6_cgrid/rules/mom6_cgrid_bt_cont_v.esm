@@ -2,9 +2,9 @@
   "esm": "2.6.0",
   "metadata": {
     "name": "mom6_cgrid_bt_cont_v",
-    "description": "The meridional barotropic transport of the mom6_cgrid BT_cont scheme: vhbt = find_vhbt(v, BTCL_v) of MOM_barotropic.F90:4929-4949, the 5-branch piecewise law giving the transport at a north face as a function of the face velocity v (the time-filtered vbt_trans of the consumer) and the face's effective open areas FA_v_* and curvatures vh_crv*: v == 0 gives 0; v < vBT_NN (flow faster north than the far-north saturation) gives the linear (v - vBT_NN)*FA_v_NN + vh_NN; v < 0 gives the cubic v*(FA_v_N0 + vh_crvN*v*v); v <= vBT_SS gives the south-side cubic v*(FA_v_S0 + vh_crvS*v*v); and v > vBT_SS gives the linear (v - vBT_SS)*FA_v_SS + vh_SS. The branches nest exactly as the Fortran if/elseif chain, so the pinned checks are bit-exact in IEEE double. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_bt_cont_v(v, vBT_NN, FA_v_NN, vh_NN, vBT_SS, FA_v_SS, vh_SS, FA_v_N0, vh_crvN, FA_v_S0, vh_crvS) with all ten transport params declared [i,j] fields (esm-spec 9.6.1 where clause), one region over the whole face array (no wall special-casing: the wall faces' transports are never used, and the law applies at every face as in the solver). The zonal sibling mom6_cgrid_bt_cont_u mirrors this with uBT_EE/FA_u_EE/uh_EE/uBT_WW/FA_u_WW/uh_WW/FA_u_E0/uh_crvE/FA_u_W0/uh_crvW.",
+    "description": "The meridional barotropic transport of the mom6_cgrid BT_cont scheme: vhbt = find_vhbt(v, BTCL_v) of MOM_barotropic.F90:4929-4949, the 5-branch piecewise law giving the transport at a north face as a function of the face velocity v (the time-filtered vbt_trans of the consumer) and the face's effective open areas FA_v_* and curvatures vh_crv*: v == 0 gives 0; v < vBT_NN (strong SOUTHWARD flow: vBT_NN is non-positive, and the NN/N0 coefficients are those of water drawn from the cells to the NORTH of the face) gives the linear (v - vBT_NN)*FA_v_NN + vh_NN; vBT_NN <= v < 0 (weak southward flow) gives the cubic v*(FA_v_N0 + vh_crvN*v*v); 0 < v <= vBT_SS (weak NORTHWARD flow, drawing from the south; vBT_SS is non-negative) gives the cubic v*(FA_v_S0 + vh_crvS*v*v); and v > vBT_SS (strong northward flow) gives the linear (v - vBT_SS)*FA_v_SS + vh_SS. The law is the stencil mom6_bt_cont_transport, shared with mom6_cgrid_bt_cont_u. The branches nest exactly as the Fortran if/elseif chain, so the pinned checks are bit-exact in IEEE double. The rule is a named-op rule (esm-spec 9.6.8), applied once per consumer equation as mom6_cgrid_bt_cont_v(v, vBT_NN, FA_v_NN, vh_NN, vBT_SS, FA_v_SS, vh_SS, FA_v_N0, vh_crvN, FA_v_S0, vh_crvS) with all ten transport params declared [i,j] fields (esm-spec 9.6.1 where clause). SOLID-WALL BOUNDARY: the north face at j = N_J is the closed north wall, so its transport is the EXPLICIT 0 whatever velocity the consumer carries there, as in mom6_cgrid_flux_y; mom6_cgrid_div_y_2d reads that face as the north-wall transport of cell N_J and relies on it being 0. (The south wall has no face in the array; mom6_cgrid_div_y_2d supplies its zero transport.) The zonal sibling mom6_cgrid_bt_cont_u mirrors this with uBT_EE/FA_u_EE/uh_EE/uBT_WW/FA_u_WW/uh_WW/FA_u_E0/uh_crvE/FA_u_W0/uh_crvW.",
     "license": "MIT",
-    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:transport", "order:0", "bc:none", "axes:i,j"],
+    "tags": ["esd:rule", "family:mom6_cgrid", "grid:mom6_cgrid", "op:transport", "order:0", "bc:wall", "axes:i,j"],
     "references": [
       {
         "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
@@ -15,7 +15,7 @@
       }
     ]
   },
-  "operator_imports": [{ "ref": "../grid.esm" }],
+  "operator_imports": [{ "ref": "../grid.esm" }, { "ref": "../stencils/mom6_bt_cont_transport.esm" }],
   "operators": {
     "mom6_cgrid_bt_cont_v": {
       "params": ["v", "vBT_NN", "FA_v_NN", "vh_NN", "vBT_SS", "FA_v_SS", "vh_SS", "FA_v_N0", "vh_crvN", "FA_v_S0", "vh_crvS"],
@@ -37,128 +37,35 @@
         "op": "makearray",
         "args": [],
         "regions": [
-          [[1, "N_I"], [1, "N_J"]]
+          [[1, "N_I"], [1, { "op": "-", "args": ["N_J", 1] }]],
+          [[1, "N_I"], ["N_J", "N_J"]]
         ],
         "values": [
           {
             "op": "faq",
             "output_idx": ["i", "j"],
             "args": ["v", "vBT_NN", "FA_v_NN", "vh_NN", "vBT_SS", "FA_v_SS", "vh_SS", "FA_v_N0", "vh_crvN", "FA_v_S0", "vh_crvS"],
-            "ranges": { "i": [1, "N_I"], "j": [1, "N_J"] },
+            "ranges": { "i": [1, "N_I"], "j": [1, { "op": "-", "args": ["N_J", 1] }] },
             "expr": {
-              "op": "ifelse",
-              "args": [
-                { "op": "==", "args": [{ "op": "index", "args": ["v", "i", "j"] }, 0.0] },
-                0.0,
-                {
-                  "op": "ifelse",
-                  "args": [
-                    { "op": "<", "args": [{ "op": "index", "args": ["v", "i", "j"] }, { "op": "index", "args": ["vBT_NN", "i", "j"] }] },
-                    {
-                      "op": "+",
-                      "args": [
-                        {
-                          "op": "*",
-                          "args": [
-                            {
-                              "op": "-",
-                              "args": [
-                                { "op": "index", "args": ["v", "i", "j"] },
-                                { "op": "index", "args": ["vBT_NN", "i", "j"] }
-                              ]
-                            },
-                            { "op": "index", "args": ["FA_v_NN", "i", "j"] }
-                          ]
-                        },
-                        { "op": "index", "args": ["vh_NN", "i", "j"] }
-                      ]
-                    },
-                    {
-                      "op": "ifelse",
-                      "args": [
-                        { "op": "<", "args": [{ "op": "index", "args": ["v", "i", "j"] }, 0.0] },
-                        {
-                          "op": "*",
-                          "args": [
-                            { "op": "index", "args": ["v", "i", "j"] },
-                            {
-                              "op": "+",
-                              "args": [
-                                { "op": "index", "args": ["FA_v_N0", "i", "j"] },
-                                {
-                                  "op": "*",
-                                  "args": [
-                                    { "op": "index", "args": ["vh_crvN", "i", "j"] },
-                                    {
-                                      "op": "*",
-                                      "args": [
-                                        { "op": "index", "args": ["v", "i", "j"] },
-                                        { "op": "index", "args": ["v", "i", "j"] }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "op": "ifelse",
-                          "args": [
-                            { "op": "<=", "args": [{ "op": "index", "args": ["v", "i", "j"] }, { "op": "index", "args": ["vBT_SS", "i", "j"] }] },
-                            {
-                              "op": "*",
-                              "args": [
-                                { "op": "index", "args": ["v", "i", "j"] },
-                                {
-                                  "op": "+",
-                                  "args": [
-                                    { "op": "index", "args": ["FA_v_S0", "i", "j"] },
-                                    {
-                                      "op": "*",
-                                      "args": [
-                                        { "op": "index", "args": ["vh_crvS", "i", "j"] },
-                                        {
-                                          "op": "*",
-                                          "args": [
-                                            { "op": "index", "args": ["v", "i", "j"] },
-                                            { "op": "index", "args": ["v", "i", "j"] }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "op": "+",
-                              "args": [
-                                {
-                                  "op": "*",
-                                  "args": [
-                                    {
-                                      "op": "-",
-                                      "args": [
-                                        { "op": "index", "args": ["v", "i", "j"] },
-                                        { "op": "index", "args": ["vBT_SS", "i", "j"] }
-                                      ]
-                                    },
-                                    { "op": "index", "args": ["FA_v_SS", "i", "j"] }
-                                  ]
-                                },
-                                { "op": "index", "args": ["vh_SS", "i", "j"] }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
+              "op": "apply_operator",
+              "args": [],
+              "name": "mom6_bt_cont_transport",
+              "bindings": {
+                "vel": { "op": "index", "args": ["v", "i", "j"] },
+                "vsat_neg": { "op": "index", "args": ["vBT_NN", "i", "j"] },
+                "FA_neg": { "op": "index", "args": ["FA_v_NN", "i", "j"] },
+                "T_neg": { "op": "index", "args": ["vh_NN", "i", "j"] },
+                "vsat_pos": { "op": "index", "args": ["vBT_SS", "i", "j"] },
+                "FA_pos": { "op": "index", "args": ["FA_v_SS", "i", "j"] },
+                "T_pos": { "op": "index", "args": ["vh_SS", "i", "j"] },
+                "FA0_neg": { "op": "index", "args": ["FA_v_N0", "i", "j"] },
+                "crv_neg": { "op": "index", "args": ["vh_crvN", "i", "j"] },
+                "FA0_pos": { "op": "index", "args": ["FA_v_S0", "i", "j"] },
+                "crv_pos": { "op": "index", "args": ["vh_crvS", "i", "j"] }
+              }
             }
-          }
+          },
+          0.0
         ]
       }
     }

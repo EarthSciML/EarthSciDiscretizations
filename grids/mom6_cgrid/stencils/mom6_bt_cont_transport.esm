@@ -1,0 +1,74 @@
+{
+  "esm": "2.6.0",
+  "metadata": {
+    "name": "mom6_bt_cont_transport",
+    "description": "The five-branch MOM6 BT_cont barotropic transport law at one C-grid face: ONE law for find_uhbt (MOM_barotropic.F90:4795-4816) and find_vhbt (:4929-4950). The suffix _neg marks the coefficients of NEGATIVE flow (westward at a u-face, southward at a v-face), which draws its water from the cell on the positive side of the face (MOM6's EE/E0 east and NN/N0 north coefficients); _pos marks those of POSITIVE flow (eastward/northward), which draws from the negative side (MOM6's WW/W0 west and SS/S0 south coefficients). In order: vel == 0 gives 0; vel < vsat_neg (non-positive), strong negative flow, gives the linear law; vel < 0, weak negative flow, gives the cubic law; vel <= vsat_pos (non-negative), weak positive flow, gives the cubic law; otherwise, strong positive flow, gives the linear law. The branches nest exactly as the Fortran if/elseif chain, so a velocity equal to a saturation velocity takes the cubic branch. The two laws are the stencils mom6_bt_linear_transport and mom6_bt_cubic_transport. mom6_cgrid_bt_cont_u binds (vsat, FA, T)_neg = (uBT_EE, FA_u_EE, uh_EE), (vsat, FA, T)_pos = (uBT_WW, FA_u_WW, uh_WW), (FA0, crv)_neg = (FA_u_E0, uh_crvE), (FA0, crv)_pos = (FA_u_W0, uh_crvW); mom6_cgrid_bt_cont_v binds the NN/SS/N0/S0 counterparts. Pure scalar algebra.",
+    "license": "MIT",
+    "tags": ["esd:stencil", "family:mom6_cgrid", "grid:mom6_cgrid", "op:transport"],
+    "references": [
+      {
+        "citation": "Adcroft, A., et al. (2019). The GFDL global ocean and sea ice model OM4.0. Journal of Advances in Modeling Earth Systems, 11(10), 3167-3211.",
+        "doi": "10.1029/2019MS001726"
+      }
+    ]
+  },
+  "operator_imports": [
+    { "ref": "./mom6_bt_linear_transport.esm" },
+    { "ref": "./mom6_bt_cubic_transport.esm" }
+  ],
+  "operators": {
+    "mom6_bt_cont_transport": {
+      "params": ["vel", "vsat_neg", "FA_neg", "T_neg", "vsat_pos", "FA_pos", "T_pos", "FA0_neg", "crv_neg", "FA0_pos", "crv_pos"],
+      "description": "The five-branch BT_cont transport at one face (find_uhbt / find_vhbt)",
+      "body": {
+        "op": "ifelse",
+        "args": [
+          { "op": "==", "args": ["vel", 0.0] },
+          0.0,
+          {
+            "op": "ifelse",
+            "args": [
+              { "op": "<", "args": ["vel", "vsat_neg"] },
+              {
+                "op": "apply_operator",
+                "args": [],
+                "name": "mom6_bt_linear_transport",
+                "bindings": { "vel": "vel", "vel_sat": "vsat_neg", "FA_sat": "FA_neg", "T_sat": "T_neg" }
+              },
+              {
+                "op": "ifelse",
+                "args": [
+                  { "op": "<", "args": ["vel", 0.0] },
+                  {
+                    "op": "apply_operator",
+                    "args": [],
+                    "name": "mom6_bt_cubic_transport",
+                    "bindings": { "vel": "vel", "FA_0": "FA0_neg", "crv": "crv_neg" }
+                  },
+                  {
+                    "op": "ifelse",
+                    "args": [
+                      { "op": "<=", "args": ["vel", "vsat_pos"] },
+                      {
+                        "op": "apply_operator",
+                        "args": [],
+                        "name": "mom6_bt_cubic_transport",
+                        "bindings": { "vel": "vel", "FA_0": "FA0_pos", "crv": "crv_pos" }
+                      },
+                      {
+                        "op": "apply_operator",
+                        "args": [],
+                        "name": "mom6_bt_linear_transport",
+                        "bindings": { "vel": "vel", "vel_sat": "vsat_pos", "FA_sat": "FA_pos", "T_sat": "T_pos" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
